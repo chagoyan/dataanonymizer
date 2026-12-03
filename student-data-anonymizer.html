@@ -176,6 +176,7 @@
   .chooser { text-align: left; }
   .chooser p { margin: 4px 0 6px; font-size: 13px; color: var(--gray); }
   .chooser .choice { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .chooser .choice-broken { font-size: 13px; color: var(--danger); }
   .chooser .choice-preview { font-family: var(--mono); font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
   /* ---------- Lookup ---------- */
@@ -440,22 +441,31 @@ const Core = (() => {
   // chooses. Whether each reading gives every row the same column count is shown as a hint,
   // not used to decide: a ragged file read correctly and a wrong reading that happens to come
   // out even look alike, so picking the even one could silently split the wrong columns.
+  // A separator that splits the header but leaves a quote unclosed may be the file's real
+  // separator with a damaged value, so it is never skipped in favor of another one silently:
+  // with other readings available the user is asked (the broken one listed with its problem),
+  // and with none, parsing with it reports the damage.
   function detectDelimiter(text) {
-    const readings = [];
+    const readings = [], broken = [];
     for (const { delim, name } of DELIMITERS) {
       let rows;
       try { rows = parseCSV(text, delim, SNIFF_RECORDS); }
-      catch { continue; } // a quote this separator would open never closes, so it can't be right
+      catch (err) {
+        if (err.firstRow && err.firstRow.length >= 2) broken.push({ delim, name, columns: err.firstRow.length, broken: true, line: err.line });
+        continue;
+      }
       if (!rows.length || rows[0].length < 2) continue;
       const columns = rows[0].length;
       readings.push({ delim, name, columns, consistent: rows.every(r => r.length === columns), header: rows[0] });
     }
-    if (!readings.length) return { delim: ',' }; // a single column whichever way it's read
-    if (readings.length === 1) return { delim: readings[0].delim };
-    return { choices: readings };
+    if (!readings.length) return { delim: broken.length ? broken[0].delim : ',' }; // no usable reading: report the damage, or it's one column
+    if (readings.length === 1 && !broken.length) return { delim: readings[0].delim };
+    const order = (c) => DELIMITERS.findIndex(d => d.delim === c.delim);
+    return { choices: [...readings, ...broken].sort((a, b) => order(a) - order(b)) };
   }
 
-  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, consistent, header }].
+  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, consistent, header }]
+  // or, for a reading that hits an unclosed quote, [{ delim, name, columns, broken: true, line }].
   class DelimiterChoiceNeeded extends UserError {
     constructor(name, choices) {
       super(`“${name}” can be read more than one way. Choose the separator it uses:`);
@@ -494,7 +504,11 @@ const Core = (() => {
       field += c; i++;
     }
     if (inQuotes) {
-      throw new UserError(`This file looks malformed: a quoted value starting on line ${quoteStartRow} is never closed.`);
+      const err = new UserError(`This file looks malformed: a quoted value starting on line ${quoteStartRow} is never closed.`);
+      err.line = quoteStartRow;
+      // The header row as far as it was read, so detection can tell whether this reading splits it.
+      err.firstRow = rows.find(r => r.some(v => v.trim() !== '')) || [...row, field];
+      throw err;
     }
     if (field !== '' || row.length) { row.push(field); rows.push(row); }
     return rows.filter(r => r.some(v => v.trim() !== ''));
@@ -1228,7 +1242,10 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     chooser.replaceChildren(
       el('b', { text: err.message }),
       el('p', { text: 'Each choice shows how it reads the first row, and whether the first 20 rows all have that many columns.' }),
-      ...err.choices.map(c => el('div', { class: 'choice' },
+      ...err.choices.map(c => c.broken
+        ? el('div', { class: 'choice' }, el('span', { class: 'choice-broken', 'data-delim': c.name.toLowerCase(),
+            text: `${c.name}: can't be used. Read this way, a quoted value starting on line ${c.line} is never closed, so the file may be damaged.` }))
+        : el('div', { class: 'choice' },
         el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase(),
           text: `${c.name}: ${c.columns} columns (${c.consistent ? 'all rows match' : 'uneven rows'})`,
           onclick: (ev) => {
