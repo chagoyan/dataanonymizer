@@ -20,7 +20,11 @@ export function openPage(htmlPath) {
   });
   const w = dom.window;
   const $ = (s) => w.document.querySelector(s);
-  const flush = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
+  // Waits for one drawn frame (the page waits for one before reading a file), then a few more ticks.
+  const flush = async (n = 5) => {
+    await new Promise(r => w.requestAnimationFrame(() => setTimeout(r, 0)));
+    for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0));
+  };
   const state = (expr) => w.eval(expr); // reads the page's own top-level const/let bindings
 
   // A File stand-in whose contents arrive only when release() is called (or at once).

@@ -1,7 +1,8 @@
 // Page tests for student-data-anonymizer.html: loads the real page in jsdom (a simulated
 // browser) and drives it like a user: drops files, clicks buttons, reads what's shown.
 // Covers file loading races, the separator chooser, the wrong-key stop and its confirm
-// button, demo-mode isolation, lookups and Clear all data. jsdom can't test real downloads,
+// button, demo-mode isolation, lookups, Clear all data, the "Reading…" message and drops
+// that load nothing. jsdom can't test real downloads,
 // drag and drop from the desktop, layout or the page's Content Security Policy.
 // Run: npm test (from this folder), or node page.test.mjs [path/to/page.html]
 import { fileURLToPath } from 'node:url';
@@ -359,6 +360,103 @@ const TIE = 'ID;"Last, First, Middle";Mark\n7000001;"Lee, Ann, B";A\n7000002;"Ki
   btn.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true })); await p.flush();
   const notes = p.$('#dec-notes').textContent;
   check('R6-2 page: confirming decodes, and the results note keeps the odds', !p.$('#dec-results').hidden && /Decoded because you confirmed the key: 1 of 1 different ID was found in “KEY_school\.json”, which a wrong key of 2,000 students would match about 1 time in 50\./.test(notes), notes.slice(0, 200));
+}
+
+/* ---- "Reading…" shows while a file is read, and always goes away ---- */
+{
+  const p = openPage(file);
+  const zone = p.$('#drop-enc-src');
+  const f = p.fakeFile('slow_roster.csv', REAL, { deferred: true });
+  p.drop('drop-enc-src', f.file); await p.flush();
+  check('reading: shows the file name while it is read', /Reading slow_roster\.csv…/.test(zone.textContent) && zone.classList.contains('reading') && zone.getAttribute('aria-busy') === 'true', zone.textContent.trim());
+  check('reading: announced to screen readers', !!zone.querySelector('[role="status"]'));
+  f.release(); await p.flush();
+  check('reading: replaced by the loaded file', p.zoneName('drop-enc-src') === 'slow_roster.csv' && !zone.classList.contains('reading') && !zone.hasAttribute('aria-busy') && !/Reading/.test(zone.textContent));
+}
+{
+  const p = openPage(file);
+  const zone = p.$('#drop-enc-src');
+  const f = p.fakeFile('slow_roster.csv', REAL, { deferred: true });
+  p.drop('drop-enc-src', f.file); await p.flush();
+  p.click('#clear-all'); f.release(); await p.flush();
+  check('reading: Clear all data puts the box back', /Drop a CSV here/.test(zone.textContent) && !zone.classList.contains('reading') && !zone.hasAttribute('aria-busy') && p.state('E.table') === null);
+}
+{
+  const p = openPage(file);
+  p.drop('drop-enc-src', p.fakeFile('first.csv', REAL).file); await p.flush();
+  const f = p.fakeFile('second.csv', REAL.replace('Realname', 'Second'), { deferred: true });
+  p.drop('drop-enc-src', f.file); await p.flush();
+  check('reading: the file being replaced is dropped at once, so Encode cannot run on it', p.state('E.table') === null && p.$('#enc-config').hidden && /Reading second\.csv…/.test(p.$('#drop-enc-src').textContent));
+  f.release(); await p.flush();
+  check('reading: then the new file loads', p.state('E.table.name') === 'second.csv' && !p.$('#enc-config').hidden);
+}
+{
+  const p = openPage(file);
+  p.drop('drop-dec-key', p.fakeFile('KEY_A.json', keyFor(REAL)).file); await p.flush();
+  p.type('#dec-lookup', '7000001');
+  const f = p.fakeFile('KEY_B.json', keyFor(REAL.replace(/Realname,Rita/, 'Other,Olga')), { deferred: true });
+  p.drop('drop-dec-key', f.file); await p.flush();
+  check('reading: while a new key is read, the old key\'s lookup result is gone', !/Realname/.test(p.$('#dec-lookup-out').textContent) && p.$('#dec-lookup-card').hidden && p.state('D.key') === null);
+  f.release(); await p.flush();
+  check('reading: the typed lookup then reruns against the new key', /Olga/.test(p.$('#dec-lookup-out').textContent));
+  p.click('#clear-all'); await p.flush();
+  check('reading: Clear all data still erases the typed lookup', p.$('#dec-lookup').value === '');
+}
+{
+  const p = openPage(file);
+  const zone = p.$('#drop-dec-key');
+  const f = p.fakeFile('broken.json', '{ not json', { deferred: true });
+  p.drop('drop-dec-key', f.file); await p.flush();
+  check('reading: shown for key files too', /Reading broken\.json…/.test(zone.textContent));
+  f.release(); await p.flush();
+  check('reading: an unreadable file puts the box back and shows the error', /Drop the key/.test(zone.textContent) && !zone.classList.contains('reading') && !p.$('#dec-err').hidden && /broken\.json/.test(p.$('#dec-err').textContent));
+}
+{
+  const p = openPage(file);
+  p.drop('drop-enc-src', p.fakeFile('tie.csv', 'ID,"Last; First";Mark\n1,"A; B";C\n2,"D; E";F\n').file); await p.flush();
+  const btn = p.$('#drop-enc-src-chooser button');
+  check('reading: separator chooser offered', !!btn);
+  btn.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+  check('reading: shown after choosing a separator', /Reading tie\.csv…/.test(p.$('#drop-enc-src').textContent));
+  await p.flush();
+  check('reading: then the chosen reading loads', p.zoneName('drop-enc-src') === 'tie.csv' && !p.$('#drop-enc-src').classList.contains('reading'));
+}
+{
+  const p = openPage(file);
+  const f = p.fakeFile('<img src=x onerror=alert(1)>.csv', REAL, { deferred: true });
+  p.drop('drop-enc-src', f.file); await p.flush();
+  check('reading: file name is shown as text, never as HTML', !p.$('#drop-enc-src img') && /Reading <img src=x onerror=alert\(1\)>\.csv…/.test(p.$('#drop-enc-src').textContent));
+  f.release(); await p.flush();
+}
+
+/* ---- Drops that load nothing must say so ---- */
+{
+  const p = openPage(file);
+  const dropWith = (target, dataTransfer) => {
+    const ev = new p.w.Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'dataTransfer', { value: dataTransfer });
+    target.dispatchEvent(ev);
+  };
+  // Like an item dragged from VS Code's sidebar: a link to the file, but no file.
+  dropWith(p.$('#drop-enc-src'), { files: [], types: ['text/uri-list'] }); await p.flush();
+  check('empty drop: says no file arrived', !p.$('#enc-err').hidden && /No file arrived with that drop/.test(p.$('#enc-err').textContent), p.$('#enc-err').textContent);
+  check('empty drop: only one message, nothing loaded', p.state('E.table') === null && !p.zoneName('drop-enc-src') && p.$('#enc-err').textContent.match(/Nothing was loaded/g) === null);
+  p.drop('drop-enc-src', p.fakeFile('plain.csv', REAL).file); await p.flush();
+  check('empty drop: a real drop afterwards loads and clears the message', p.zoneName('drop-enc-src') === 'plain.csv' && p.$('#enc-err').hidden);
+
+  p.click('#clear-all'); await p.flush();
+  dropWith(p.$('.lede'), { files: [p.fakeFile('plain.csv', REAL).file], types: ['Files'] }); await p.flush();
+  check('drop beside the boxes: says where to drop', !p.$('#enc-err').hidden && /Drop the file onto one of the boxes/.test(p.$('#enc-err').textContent), p.$('#enc-err').textContent);
+  check('drop beside the boxes: nothing loaded', p.state('E.table') === null && !p.zoneName('drop-enc-src'));
+
+  p.click('#clear-all'); await p.flush();
+  dropWith(p.$('.lede'), { files: [], types: ['text/plain'] }); await p.flush();
+  check('dragged text dropped beside the boxes: no message', p.$('#enc-err').hidden);
+
+  p.click('#tab-decode');
+  dropWith(p.$('#panel-decode .lede'), { files: [p.fakeFile('ai.csv', 'AnonymousID\n').file], types: ['Files'] }); await p.flush();
+  check('drop beside the boxes on Decode: message shows on the Decode tab', !p.$('#dec-err').hidden && p.$('#enc-err').hidden && /Drop the file onto one of the boxes/.test(p.$('#dec-err').textContent));
+  check('drop messages: no script errors', p.errors.length === 0, p.errors.join(' | '));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');

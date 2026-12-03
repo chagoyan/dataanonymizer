@@ -78,6 +78,8 @@
   .drop span { font-size: 13px; color: var(--gray); }
   .drop input { display: none; }
   .drop.loaded { border-style: solid; border-color: var(--orange); background: var(--orange-tint); text-align: left; cursor: default; }
+  .drop.reading { border-color: var(--orange); background: var(--orange-tint); cursor: progress; }
+  .drop strong .reading-name { font-size: inherit; color: inherit; overflow-wrap: anywhere; }
   .file-info { display: flex; align-items: center; gap: 12px; }
   .file-info .ico { width: 34px; height: 40px; flex: none; }
   .file-info .meta { flex: 1; min-width: 0; }
@@ -1237,6 +1239,9 @@ function fileIcon(label) {
   return svg;
 }
 
+// Resolves once the browser has drawn the page, or after 100 ms if it isn't drawing (a hidden tab).
+const nextPaint = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
+
 function setupDrop(id, { onLoad, onClear, errorBox }) {
   const zone = document.getElementById(id);
   const input = zone.querySelector('input');
@@ -1257,9 +1262,14 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     const mine = ++ticket;
     clearChooser();
     errorBox.hidden = true;
+    onClear(true); // drop the file being replaced now, so nothing can run on it while "Reading…" shows
+    showReading(file.name);
     let text;
     try {
-      text = Core.decodeBytes(await file.arrayBuffer());
+      const bytes = await file.arrayBuffer();
+      await nextPaint(); // draw "Reading…" before decoding and parsing hold up the page
+      if (mine !== ticket) return;
+      text = Core.decodeBytes(bytes);
     } catch (err) {
       if (mine === ticket) { showError(errorBox, err); reset(true); }
       return;
@@ -1298,18 +1308,33 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
           text: c.consistent ? `${c.name}: ${plural(c.columns, 'column')} (all rows match)`
             : c.maxColumns > c.columns ? `${c.name}: ${plural(c.columns, 'column')} in the header, up to ${fmt(c.maxColumns)} in the rows`
             : `${c.name}: ${plural(c.columns, 'column')} (uneven rows)`,
-          onclick: (ev) => {
+          onclick: async (ev) => {
             ev.stopPropagation();
             if (ticket !== offered) return;
-            ++ticket;
+            const mine = ++ticket;
             clearChooser();
             errorBox.hidden = true;
+            showReading(name);
+            await nextPaint();
+            if (mine !== ticket) return;
             load(text, name, { delimiter: c.delim });
           } }),
         el('span', { class: 'choice-preview', text: preview(c.header) }))));
     chooser.hidden = false;
   }
+  // Shown while a file is read and parsed. Whatever ends the read replaces it: showLoaded, an
+  // error (reset), a separator chooser (reset), Clear all data (reset) or a newer load.
+  function showReading(name) {
+    zone.classList.remove('loaded');
+    zone.classList.add('reading');
+    zone.setAttribute('aria-busy', 'true');
+    zone.replaceChildren(input, el('div', { role: 'status' },
+      el('strong', null, 'Reading ', el('span', { class: 'reading-name', text: name }), '…'),
+      el('span', { text: 'Large files can take a few seconds.' })));
+  }
   function showLoaded(name, subtitle) {
+    zone.classList.remove('reading');
+    zone.removeAttribute('aria-busy');
     zone.classList.add('loaded');
     zone.replaceChildren(input, el('div', { class: 'file-info' },
       fileIcon(name.toLowerCase().endsWith('.json') ? 'KEY' : 'CSV'),
@@ -1319,7 +1344,8 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
   function reset(callClear) {
     ticket++;
     clearChooser();
-    zone.classList.remove('loaded');
+    zone.classList.remove('loaded', 'reading');
+    zone.removeAttribute('aria-busy');
     zone.replaceChildren(input, ...original);
     if (callClear) onClear();
   }
@@ -1328,7 +1354,14 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
   input.addEventListener('change', () => handle(input.files[0]));
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('over'));
-  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); handle(e.dataTransfer.files[0]); });
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault(); zone.classList.remove('over');
+    const file = e.dataTransfer?.files?.[0];
+    // Items dragged from VS Code's sidebar, a browser's download bar or a web page often carry
+    // no file. Say so instead of doing nothing.
+    if (file) handle(file);
+    else showError(errorBox, new Core.UserError('No file arrived with that drop. Drag the file from a Finder or File Explorer window, or click the box to choose it.'));
+  });
 
   return {
     reset: () => reset(false),
@@ -1341,9 +1374,16 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     },
   };
 }
-// Don't let the browser open a file dropped outside a drop zone.
+// Don't let the browser open a file dropped outside a drop zone, and say where to drop it instead.
 window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (e.target instanceof Element && e.target.closest('.drop')) return; // the drop zone handles it
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return; // dragged text, not a file
+  const box = $($('#panel-encode').hidden ? '#dec-err' : '#enc-err');
+  showError(box, new Core.UserError('Nothing was loaded. Drop the file onto one of the boxes under “Load files”, or click a box to choose it.'));
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
 
 /* ---------- Tabs ---------- */
 function showTab(which) {
@@ -1617,7 +1657,9 @@ const decKeyDrop = setupDrop('drop-dec-key', {
     renderDecodeConfig();
     return `${plural(D.key.key.size, 'student')} in key` + (D.key.notes.length ? ' · ⚠ ' + D.key.notes.join(' ') : '');
   },
-  onClear: () => { D.key = null; renderDecodeConfig(); },
+  // replacing: another key is being read in its place, so keep the lookup typed so far; it reruns
+  // against the new key once that loads.
+  onClear: (replacing) => { D.key = null; renderDecodeConfig({ keepLookup: replacing }); },
 });
 
 function clearDecodeResult() {
@@ -1626,10 +1668,10 @@ function clearDecodeResult() {
   if (decErr.dataset.kind === 'guard') { decErr.hidden = true; decErr.replaceChildren(); delete decErr.dataset.kind; }
 }
 
-function renderDecodeConfig() {
+function renderDecodeConfig({ keepLookup = false } = {}) {
   clearDecodeResult();
   $('#dec-lookup-card').hidden = !D.key;
-  if (!D.key) $('#dec-lookup').value = '';
+  if (!D.key && !keepLookup) $('#dec-lookup').value = '';
   renderLookup(); // rerun any lookup against the key now loaded, so it never shows an old key's student
   $('#dec-config').hidden = !D.table;
   if (D.table) {
