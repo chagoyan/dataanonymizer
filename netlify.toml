@@ -1,0 +1,13 @@
+# Netlify configuration: Student Data Anonymizer
+# The app is one page, student-data-anonymizer.html. Netlify only shows index.html at the
+# bare address, so this serves the app there too (the address bar stays at /).
+[[redirects]]
+  from = "/"
+  to = "/student-data-anonymizer.html"
+  status = 200
+
+# Keep the tool out of search results, like the Pathway Hub.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
