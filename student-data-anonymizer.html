@@ -333,6 +333,7 @@
         </div>
       </div>
     </div>
+    <p class="drop-help"><b>One results file, one key.</b> Decode each results file with the key it came from, and never combine files from different encodes. An ID from another key can match the wrong student.</p>
     <div class="err" id="dec-err" hidden></div>
   </div>
 
@@ -420,11 +421,24 @@ const Core = (() => {
 
   /* ---------- CSV parsing (RFC 4180) ---------- */
 
+  // Counts separators only outside quotes, through the end of the first logical record, so a
+  // quoted header with its own commas, semicolons, tabs or line breaks can't mislead it.
+  // As in parseCSV, a quote opens a quoted value only at the start of a field.
   function sniffDelimiter(text) {
-    const end = text.search(/\r|\n/);
-    const line = end === -1 ? text : text.slice(0, end);
-    const count = (ch) => line.split(ch).length - 1;
-    const commas = count(','), tabs = count('\t'), semis = count(';');
+    let commas = 0, tabs = 0, semis = 0, inQuotes = false, atFieldStart = true;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"') { if (text[i + 1] === '"') i++; else inQuotes = false; }
+        continue;
+      }
+      if (c === '\r' || c === '\n') break;
+      if (c === '"' && atFieldStart) { inQuotes = true; continue; }
+      atFieldStart = c === ',' || c === '\t' || c === ';';
+      if (c === ',') commas++;
+      else if (c === '\t') tabs++;
+      else if (c === ';') semis++;
+    }
     if (tabs > commas && tabs >= semis) return '\t';
     if (semis > commas && semis > tabs) return ';';
     return ',';
@@ -601,9 +615,10 @@ const Core = (() => {
       return k;
     }
     // Exact match first; fall back to ignoring leading zeros when that is unambiguous.
-    findByReal(realId) {
+    // Pass allowZeros: false when the caller knows the zero-stripped form is ambiguous.
+    findByReal(realId, { allowZeros = true } = {}) {
       if (this.byReal.has(realId)) return { entry: this.byReal.get(realId), viaZeros: false };
-      const z = stripZeros(realId);
+      const z = allowZeros ? stripZeros(realId) : null;
       if (z !== null && this.byZeros.get(z)) return { entry: this.byZeros.get(z), viaZeros: true };
       return null;
     }
@@ -632,8 +647,10 @@ const Core = (() => {
       const list = this.students.map(s => '    ' + JSON.stringify({
         AnonymousID: s.AnonymousID, RealStudentID: s.RealStudentID, LastName: s.LastName || '', FirstName: s.FirstName || '',
       }));
-      return JSON.stringify(header, null, 2)
-        .replace('"__STUDENTS__"', list.length ? '[\n' + list.join(',\n') + '\n  ]' : '[]') + '\n';
+      // A function replacement inserts the list literally: a replacement string would treat
+      // $&, $', $` and $$ inside student IDs or names as special patterns and corrupt the key.
+      const studentsJSON = list.length ? '[\n' + list.join(',\n') + '\n  ]' : '[]';
+      return JSON.stringify(header, null, 2).replace('"__STUDENTS__"', () => studentsJSON) + '\n';
     }
   }
 
@@ -707,7 +724,9 @@ const Core = (() => {
     ['phone', /phone|\bcell\b|mobile|\btel\b/i],
     ['address', /address|street|\baddr\b|\bcity\b|\bzip\b|postal|residence|\bapt\b/i],
     ['parent/guardian', /parent|guardian|mother|father|emergency|contact/i],
-    ['another ID', /\bssid\b|state\s*(student)?\s*id|perm(anent)?\s*id|student\s*_?\s*(id|#|number|num)|\bid\b|ID|user\s*name|login|\bpin\b|locker|lunch\s*(id|#|number)/],
+    ['another ID', /\bssid\b|state\s*_?\s*(student)?\s*_?\s*id|perm(anent)?\s*_?\s*id|student\s*_?\s*(id|#|number|num)|\bid\b|user\s*_?\s*name|login|\bpin\b|locker|lunch\s*_?\s*(id|#|number)/i],
+    // Case-sensitive on purpose: catches StudentID or SISID without flagging "Midterm" or "Paid".
+    ['another ID', /ID/],
     ['medical', /medical|health|diagnos|medication|allerg|\biep\b|\b504\b|disab|nurse|immuniz/i],
     ['free text', /note|comment|remark|narrative|description|reason|explanation/i],
     ['demographic', /ethnic|race|gender|\bsex\b|language|birth\s*(place|country)|citizen|homeless|foster|lunch\s*status|free\/?reduced|\bfrl\b|\bsed\b/i],
@@ -753,12 +772,26 @@ const Core = (() => {
     const excludedRows = [];
     const out = [];
 
+    // IDs in this file that differ only by leading zeros (e.g. 00123 and 123) may be different
+    // students. Neither may reach a key entry through the zero-stripped fallback; each is matched
+    // exactly as written, so they stay separate students.
+    const zeroGroups = new Map(); // zero-stripped ID -> distinct IDs as written in this file
+    for (const r of table.rows) {
+      const real = normId(r[idCol]);
+      const z = stripZeros(real);
+      if (z === null) continue;
+      if (!zeroGroups.has(z)) zeroGroups.set(z, new Set());
+      zeroGroups.get(z).add(real);
+    }
+    const zeroConflicts = [...zeroGroups.values()].filter(g => g.size > 1).map(g => [...g]);
+    const ambiguousZeros = new Set(zeroConflicts.map(g => stripZeros(g[0])));
+
     table.rows.forEach((r, i) => {
       const real = normId(r[idCol]);
       if (!real) { excludedRows.push(i + 2); return; } // +2: header row + 1-based line numbers
       const last = lastCol >= 0 ? normId(r[lastCol]) : '';
       const first = firstCol >= 0 ? normId(r[firstCol]) : '';
-      let hit = key.findByReal(real);
+      let hit = key.findByReal(real, { allowZeros: !ambiguousZeros.has(stripZeros(real)) });
       let entry;
       if (hit) {
         entry = hit.entry;
@@ -820,6 +853,7 @@ const Core = (() => {
         keyTotal: key.size,
         priorKeySize: priorAnon.size,
         zeroMatched: [...zeroMatched],
+        zeroConflicts,
         namesFilled, namesUpdated,
         sharedCols: shareCols.map(c => table.headers[c]),
         removedCols: removedCols.map(c => table.headers[c]),
@@ -859,15 +893,50 @@ const Core = (() => {
     return `${name}_decoded${n === 2 ? '' : n}`;
   }
 
-  function decode(table, anonCol, key) {
+  // Fewer distinct IDs than this and the wrong-key guard has too little evidence to rely on.
+  const FEW_STUDENTS = 5;
+
+  function decode(table, anonCol, key, { keyName } = {}) {
+    // Wrong-key guard. It uses only the ID values, so it still works when the AI tool rewrote
+    // or dropped other columns and headers. An ID from a different key is in this key only by
+    // chance (key size / 100,000: about 1% for 1,000 students), so with the right key nearly
+    // every distinct ID is found and with a wrong key almost none are. Unless more than half
+    // are found, stop before any student information is added.
+    const distinct = new Set();
+    for (const r of table.rows) {
+      const p = parseAnonId(r[anonCol]);
+      if (p.kind === 'ok') distinct.add(p.id);
+    }
+    let found = 0;
+    for (const id of distinct) if (key.byAnon.has(id)) found++;
+    const keyCheck = { distinct: distinct.size, found, fewStudents: distinct.size > 0 && distinct.size < FEW_STUDENTS };
+    if (distinct.size && found * 2 <= distinct.size) {
+      const n = (x) => x.toLocaleString('en-US');
+      const where = keyName ? `“${keyName}”` : 'the loaded key';
+      const lead = distinct.size === 1 ? `The one AnonymousID in this file isn't in ${where}`
+        : found === 0 ? `None of the ${n(distinct.size)} different AnonymousIDs in this file are in ${where}`
+        : `Only ${n(found)} of the ${n(distinct.size)} different AnonymousIDs in this file ${found === 1 ? 'is' : 'are'} in ${where}`;
+      const err = new UserError(`${lead}, so it is probably the wrong key. Nothing was decoded and no student names were added.\n` +
+        `Load the key used to encode the data you sent to the AI tool. If students were added to that key later, load the newest copy.`);
+      err.keyCheck = keyCheck;
+      throw err;
+    }
+
+    // Everything in the results file is untrusted, so the formula guard covers every imported
+    // header and every cell, the AnonymousID column included, whether or not the ID is valid.
+    let neutralized = 0, neutralizedHeaders = 0;
+    const inHeaders = table.headers.map(h => {
+      const n = neutralizeFormula(h);
+      if (n.changed) neutralizedHeaders++;
+      return n.value;
+    });
     const added = [];
-    for (const name of [COL.real, COL.last, COL.first]) added.push(uniqueHeader(name, [...table.headers, ...added]));
-    const statusHeader = uniqueHeader(COL.status, [...table.headers, ...added]);
-    const headers = [...table.headers.slice(0, anonCol + 1), ...added, ...table.headers.slice(anonCol + 1), statusHeader];
+    for (const name of [COL.real, COL.last, COL.first]) added.push(uniqueHeader(name, [...inHeaders, ...added]));
+    const statusHeader = uniqueHeader(COL.status, [...inHeaders, ...added]);
+    const headers = [...inHeaders.slice(0, anonCol + 1), ...added, ...inHeaders.slice(anonCol + 1), statusHeader];
 
     const counts = { matched: 0, noMatch: 0, invalid: 0, missing: 0 };
     const noMatchIds = new Map(), invalidIds = new Map();
-    let neutralized = 0;
     const rows = table.rows.map(r => {
       const p = parseAnonId(r[anonCol]);
       let status, entry = null;
@@ -876,8 +945,7 @@ const Core = (() => {
       else if ((entry = key.byAnon.get(p.id))) { status = STATUS.matched; counts.matched++; }
       else { status = STATUS.noMatch; counts.noMatch++; noMatchIds.set(p.id, (noMatchIds.get(p.id) || 0) + 1); }
 
-      const safe = r.map((v, c) => {
-        if (c === anonCol) return v;
+      const safe = r.map((v) => {
         const n = neutralizeFormula(v);
         if (n.changed) neutralized++;
         return n.value;
@@ -885,7 +953,7 @@ const Core = (() => {
       const ids = entry ? [entry.RealStudentID, entry.LastName || '', entry.FirstName || ''] : ['', '', ''];
       return [...safe.slice(0, anonCol + 1), ...ids, ...safe.slice(anonCol + 1), status];
     });
-    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, addedCols: added, statusHeader };
+    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, neutralizedHeaders, keyCheck, addedCols: added, statusHeader };
   }
 
   /* ---------- Lookup ---------- */
@@ -1068,18 +1136,25 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
   const input = zone.querySelector('input');
   const original = Array.from(zone.childNodes).filter(n => n !== input);
   const isLoaded = () => zone.classList.contains('loaded');
+  // Each load takes a ticket. Resetting or starting a newer load makes older tickets stale, so a
+  // slow read that finishes after "Clear all data" or after a newer drop is thrown away.
+  let ticket = 0;
 
   async function handle(file) {
     if (!file) return;
+    const mine = ++ticket;
     errorBox.hidden = true;
     try {
       const text = Core.decodeBytes(await file.arrayBuffer());
+      if (mine !== ticket) return;
       showLoaded(file.name, await onLoad(text, file.name));
     } catch (err) {
+      if (mine !== ticket) return;
       showError(errorBox, err);
       reset(true);
+    } finally {
+      input.value = '';
     }
-    input.value = '';
   }
   function showLoaded(name, subtitle) {
     zone.classList.add('loaded');
@@ -1089,6 +1164,7 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
       el('button', { class: 'link-btn', type: 'button', text: 'Remove', onclick: (ev) => { ev.stopPropagation(); reset(true); } })));
   }
   function reset(callClear) {
+    ticket++;
     zone.classList.remove('loaded');
     zone.replaceChildren(input, ...original);
     if (callClear) onClear();
@@ -1104,6 +1180,7 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     reset: () => reset(false),
     // Load text directly (used by demo mode).
     async loadText(text, name) {
+      ++ticket; // supersedes any file read still in progress
       errorBox.hidden = true;
       try { showLoaded(name, await onLoad(text, name)); }
       catch (err) { showError(errorBox, err); reset(true); }
@@ -1130,7 +1207,9 @@ function loadSummary(t) {
 
 /* =============================== ENCODE =============================== */
 
-const E = { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null };
+// sourceIsDemo: the loaded source is the built-in demo. lastKeyIsDemo: E.lastKey was built only
+// from demo data, with no key loaded, so the decode demo may reuse it without touching real students.
+const E = { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null, sourceIsDemo: false, lastKeyIsDemo: false };
 const encErr = $('#enc-err');
 
 const encSrcDrop = setupDrop('drop-enc-src', {
@@ -1141,6 +1220,8 @@ const encSrcDrop = setupDrop('drop-enc-src', {
       throw new Core.UserError(`“${name}” already has an AnonymousID column, so it looks already pseudonymized. Load the original export instead.`);
     }
     E.table = t;
+    E.sourceIsDemo = false; // the demo button sets it back to true after loading the demo
+    $('#enc-demo-banner').hidden = true;
     E.idCol = Core.suggestIdColumn(t.headers);
     const names = Core.suggestNameColumns(t.headers);
     E.lastCol = names.last === E.idCol ? -1 : names.last;
@@ -1149,7 +1230,7 @@ const encSrcDrop = setupDrop('drop-enc-src', {
     renderEncodeConfig();
     return loadSummary(t);
   },
-  onClear: () => { E.table = null; $('#enc-demo-banner').hidden = true; renderEncodeConfig(); },
+  onClear: () => { E.table = null; E.sourceIsDemo = false; $('#enc-demo-banner').hidden = true; renderEncodeConfig(); },
 });
 
 const encKeyDrop = setupDrop('drop-enc-key', {
@@ -1257,6 +1338,7 @@ function runEncode() {
     keyJSON: res.key.toJSON(now),
   };
   E.lastKey = res.key;
+  E.lastKeyIsDemo = E.sourceIsDemo && !E.key;
   const s = res.stats;
 
   // ---- Stats
@@ -1289,6 +1371,11 @@ function runEncode() {
   if (s.excludedRows.length) {
     const lines = s.excludedRows.slice(0, 15).join(', ') + (s.excludedRows.length > 15 ? ', …' : '');
     notes.push(note('warn', `${plural(s.excludedRows.length, 'row')} had no student ID and ${s.excludedRows.length === 1 ? 'was' : 'were'} left out of the export.`, [`Line ${lines} of “${t.name}”.`]));
+  }
+  if (s.zeroConflicts.length) {
+    const shown = s.zeroConflicts.slice(0, 10).map(g => g.join(' and ')).join('; ') + (s.zeroConflicts.length > 10 ? '; …' : '');
+    notes.push(note('warn', `Some student IDs differ only by leading zeros, so they were kept as separate students.`,
+      [`${shown}.`, 'If any of these are the same student, make their IDs identical in the export and encode again.']));
   }
   if (t.notes.length) notes.push(note('warn', 'About the source file', t.notes));
   if (E.key) {
@@ -1345,6 +1432,7 @@ $('#enc-demo').addEventListener('click', async () => {
   // Typical choices for the demo: share course and attendance data only.
   E.share = new Set(['Grade', 'Period', 'Course Title', 'Teacher', 'Mark', 'Absences', 'Tardies'].map(h => E.table.headers.indexOf(h)).filter(i => i >= 0));
   renderShareList(); renderEncodePreview();
+  E.sourceIsDemo = true;
   $('#enc-demo-banner').hidden = false;
   $('#enc-config').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
@@ -1359,6 +1447,7 @@ const decResDrop = setupDrop('drop-dec-res', {
   onLoad: (text, name) => {
     const t = Core.tableFromText(text, name);
     D.table = t;
+    $('#dec-demo-banner').hidden = true; // the demo button shows it again after loading demo files
     D.anonCol = Core.detectAnonColumn(t);
     renderDecodeConfig();
     return loadSummary(t);
@@ -1370,6 +1459,7 @@ const decKeyDrop = setupDrop('drop-dec-key', {
   errorBox: decErr,
   onLoad: (text, name) => {
     D.key = Core.keyFromJSON(text, name);
+    $('#dec-demo-banner').hidden = true;
     renderDecodeConfig();
     return `${plural(D.key.key.size, 'student')} in key` + (D.key.notes.length ? ' · ⚠ ' + D.key.notes.join(' ') : '');
   },
@@ -1381,7 +1471,8 @@ function clearDecodeResult() { D.result = null; $('#dec-results').hidden = true;
 function renderDecodeConfig() {
   clearDecodeResult();
   $('#dec-lookup-card').hidden = !D.key;
-  if (!D.key) { $('#dec-lookup').value = ''; $('#dec-lookup-out').replaceChildren(); }
+  if (!D.key) $('#dec-lookup').value = '';
+  renderLookup(); // rerun any lookup against the key now loaded, so it never shows an old key's student
   $('#dec-config').hidden = !D.table;
   if (D.table) {
     const sel = $('#dec-anon');
@@ -1405,10 +1496,11 @@ function updateDecodeButton() {
 }
 $('#dec-anon').addEventListener('change', (e) => { D.anonCol = Number(e.target.value); clearDecodeResult(); renderDecodePreview(); updateDecodeButton(); });
 
-$('#dec-lookup').addEventListener('input', (e) => {
+$('#dec-lookup').addEventListener('input', renderLookup);
+function renderLookup() {
   const out = $('#dec-lookup-out');
-  const q = e.target.value;
-  if (!q.trim()) { out.replaceChildren(); return; }
+  const q = $('#dec-lookup').value;
+  if (!D.key || !q.trim()) { out.replaceChildren(); return; }
   const hits = Core.lookup(D.key.key, q);
   if (!hits.length) {
     const p = Core.parseAnonId(q);
@@ -1421,12 +1513,13 @@ $('#dec-lookup').addEventListener('input', (e) => {
   const tbl = el('table');
   renderTable(tbl, ['AnonymousID', 'RealStudentID', 'LastName', 'FirstName'], hits.map(s => [s.AnonymousID, s.RealStudentID, s.LastName, s.FirstName]), (i) => i < 2 ? 'mono' : null);
   out.replaceChildren(el('div', { class: 'table-wrap' }, tbl));
-});
+}
 
 function runDecode() {
   decErr.hidden = true;
+  clearDecodeResult(); // a stopped decode must never leave an earlier result downloadable
   const t = D.table;
-  const res = Core.decode(t, D.anonCol, D.key.key);
+  const res = Core.decode(t, D.anonCol, D.key.key, { keyName: D.key.name });
   D.result = { name: `decoded_${Core.timestamp()}.csv`, csv: Core.toCSV(res.headers, res.rows) };
   const c = res.counts;
   const problems = c.noMatch + c.invalid + c.missing;
@@ -1447,11 +1540,19 @@ function runDecode() {
   } else {
     notes.push(note('info', `All ${plural(t.rows.length, 'row')} were kept. Rows that didn't decode are labeled in the ${res.statusHeader} column.`));
   }
+  if (res.keyCheck.fewStudents) {
+    notes.push(note('warn', `This file has only ${plural(res.keyCheck.distinct, 'student')}, too few for the app to confirm that “${D.key.name}” is the right key.`,
+      ['With so few IDs, a wrong key can still match by chance. Before you act on these results, check that this is the key used to encode the data you sent to the AI tool.']));
+  }
   const list = (map) => [...map].slice(0, 20).map(([id, n]) => `${id}${n > 1 ? ` (${n} rows)` : ''}`).join(', ') + (map.size > 20 ? ', …' : '');
   if (c.noMatch) notes.push(note('warn', `${plural(res.noMatchIds.size, 'AnonymousID')} ${res.noMatchIds.size === 1 ? 'is' : 'are'} valid but not in this key.`, [list(res.noMatchIds), 'They may come from a different key, or a newer key may have these students.']));
   if (c.invalid) notes.push(note('warn', `${plural(res.invalidIds.size, 'value')} in the ID column ${res.invalidIds.size === 1 ? 'isn’t' : 'aren’t'} a valid AnonymousID.`, [list(res.invalidIds), 'The check digit doesn’t match, so the AI tool probably changed a digit. These rows were not matched to anyone.']));
   if (c.missing) notes.push(note('warn', `${plural(c.missing, 'row')} ${c.missing === 1 ? 'has' : 'have'} no AnonymousID.`));
-  if (res.neutralized) notes.push(note('info', `${plural(res.neutralized, 'cell')} starting with =, +, - or @ got a leading apostrophe so spreadsheets treat ${res.neutralized === 1 ? 'it' : 'them'} as text, not formulas.`));
+  if (res.neutralized || res.neutralizedHeaders) {
+    const what = [res.neutralized ? plural(res.neutralized, 'cell') : null, res.neutralizedHeaders ? plural(res.neutralizedHeaders, 'column name') : null].filter(Boolean).join(' and ');
+    const one = res.neutralized + res.neutralizedHeaders === 1;
+    notes.push(note('info', `${what} starting with =, +, - or @ got a leading apostrophe so spreadsheets treat ${one ? 'it' : 'them'} as text, not formulas.`));
+  }
   if (t.notes.length) notes.push(note('warn', 'About the results file', t.notes));
   $('#dec-notes').replaceChildren(...notes);
 
@@ -1470,8 +1571,9 @@ $('#dec-run').addEventListener('click', () => { try { runDecode(); } catch (err)
 $('#dl-dec').addEventListener('click', () => D.result && download(D.result.name, D.result.csv, 'text/csv;charset=utf-8'));
 
 $('#dec-demo').addEventListener('click', async () => {
-  // Use the key from a demo encode in this session if there is one; otherwise build a fresh demo key.
-  let key = E.lastKey && $('#enc-demo-banner').hidden === false ? E.lastKey : null;
+  // Reuse the key from a demo encode in this session only if it holds nothing but demo students;
+  // otherwise build a fresh demo key. Never attach the made-up demo results to a real key.
+  let key = E.lastKey && E.lastKeyIsDemo ? E.lastKey : null;
   if (!key) {
     const t = Core.tableFromText(DEMO_CSV, 'demo_students.csv');
     key = Core.encode(t, { idCol: 0, shareCols: [4], lastCol: 1, firstCol: 2, sort: true, key: null }).key;
@@ -1484,7 +1586,7 @@ $('#dec-demo').addEventListener('click', async () => {
 /* ============================ Clear all data ============================ */
 
 $('#clear-all').addEventListener('click', () => {
-  Object.assign(E, { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null });
+  Object.assign(E, { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null, sourceIsDemo: false, lastKeyIsDemo: false });
   Object.assign(D, { table: null, key: null, anonCol: -1, result: null });
   [encSrcDrop, encKeyDrop, decResDrop, decKeyDrop].forEach(d => d.reset());
   for (const url of liveUrls) URL.revokeObjectURL(url);
