@@ -446,7 +446,7 @@ const Core = (() => {
   // with other readings available the user is asked (the broken one listed with its problem),
   // and with none, parsing with it reports the damage.
   function detectDelimiter(text) {
-    const readings = [], broken = [];
+    const readings = [], rowsOnly = [], broken = [];
     for (const { delim, name } of DELIMITERS) {
       let rows;
       try { rows = parseCSV(text, delim, SNIFF_RECORDS); }
@@ -454,17 +454,23 @@ const Core = (() => {
         if (err.firstRow && err.firstRow.length >= 2) broken.push({ delim, name, columns: err.firstRow.length, broken: true, line: err.line });
         continue;
       }
-      if (!rows.length || rows[0].length < 2) continue;
-      const columns = rows[0].length;
-      readings.push({ delim, name, columns, consistent: rows.every(r => r.length === columns), header: rows[0] });
+      if (!rows.length) continue;
+      const columns = rows[0].length, maxColumns = Math.max(...rows.map(r => r.length));
+      const reading = { delim, name, columns, maxColumns, consistent: rows.every(r => r.length === columns), header: rows[0] };
+      if (columns >= 2) readings.push(reading);
+      else if (maxColumns >= 2) rowsOnly.push(reading); // the header is one cell, but data rows split
     }
-    if (!readings.length) return { delim: broken.length ? broken[0].delim : ',' }; // no usable reading: report the damage, or it's one column
-    if (readings.length === 1 && !broken.length) return { delim: readings[0].delim };
     const order = (c) => DELIMITERS.findIndex(d => d.delim === c.delim);
-    return { choices: [...readings, ...broken].sort((a, b) => order(a) - order(b)) };
+    const ask = (list) => ({ choices: list.sort((a, b) => order(a) - order(b)) });
+    if (readings.length === 1 && !broken.length) return { delim: readings[0].delim };
+    if (readings.length) return ask([...readings, ...broken]);
+    // No separator splits the header, so the header can't decide. If one splits the data rows,
+    // ask rather than fall back to comma, which would merge those rows' fields into one cell.
+    if (rowsOnly.length) return ask([...rowsOnly, ...broken]);
+    return { delim: broken.length ? broken[0].delim : ',' }; // report the damage, or it's one column
   }
 
-  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, consistent, header }]
+  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, maxColumns, consistent, header }]
   // or, for a reading that hits an unclosed quote, [{ delim, name, columns, broken: true, line }].
   class DelimiterChoiceNeeded extends UserError {
     constructor(name, choices) {
@@ -944,16 +950,40 @@ const Core = (() => {
 
   // Fewer distinct IDs than this and the wrong-key guard has too little evidence to rely on.
   const FEW_STUDENTS = 5;
+  // Stop when an unrelated key would match this many IDs by luck more often than this.
+  const CHANCE_LIMIT = 1 / 1000;
 
-  // confirmed: { found, distinct } when the user has seen the guard's numbers and chosen to decode
-  // anyway. It only counts if those numbers still match this table and key exactly.
+  // Chance that IDs from an unrelated key include at least `found` of `distinct` IDs in a key of
+  // keySize students. Each such ID is in the key with chance keySize / ID_SPACE, so this is a
+  // binomial tail, summed in log space so large files and keys don't underflow.
+  function chanceOfMatches(distinct, found, keySize) {
+    if (found <= 0) return 1;
+    const p = keySize / ID_SPACE;
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    const step = Math.log(p) - Math.log1p(-p);
+    let logPmf = distinct * Math.log1p(-p), tail = 0;
+    for (let k = 0; k <= distinct; k++) {
+      if (k >= found) tail += Math.exp(logPmf);
+      if (k < distinct) logPmf += Math.log(distinct - k) - Math.log(k + 1) + step;
+    }
+    return Math.min(1, tail);
+  }
+  // "about 1 time in 50", or "at least half the time".
+  function oddsText(chance) {
+    return chance >= 0.5 ? 'at least half the time' : `about 1 time in ${Math.round(1 / chance).toLocaleString('en-US')}`;
+  }
+
+  // confirmed: { found, distinct, keySize } when the user has seen the guard's numbers and chosen
+  // to decode anyway. It only counts if those numbers still match this table and key exactly.
   function decode(table, anonCol, key, { keyName, confirmed } = {}) {
     // Wrong-key guard. It uses only the ID values, so it still works when the AI tool rewrote
     // or dropped other columns and headers. An ID from a different key is in this key only by
-    // chance (key size / 100,000: about 1% for 1,000 students), so with the right key nearly
-    // every distinct ID is found and with a wrong key almost none are. Unless more than half
-    // are found, stop before any student information is added. When some IDs are found, the
-    // user may confirm the key to recover those rows (e.g. the AI invented a few extra IDs).
+    // chance (key size / 100,000: about 1% for 1,000 students). Decode stops before any student
+    // information is added when (a) half or fewer of the distinct IDs are in the key, or (b) an
+    // unrelated key of this size would match this many IDs by luck more than 1 time in 1,000,
+    // which matters for small files and very large keys. When some IDs are found, the user may
+    // confirm the key, seeing the numbers and the odds, to decode anyway.
     const distinct = new Set();
     for (const r of table.rows) {
       const p = parseAnonId(r[anonCol]);
@@ -962,17 +992,35 @@ const Core = (() => {
     let found = 0;
     for (const id of distinct) if (key.byAnon.has(id)) found++;
     const lowOverlap = distinct.size > 0 && found * 2 <= distinct.size;
-    const canConfirm = lowOverlap && found > 0;
-    const isConfirmed = canConfirm && !!confirmed && confirmed.found === found && confirmed.distinct === distinct.size;
-    const keyCheck = { distinct: distinct.size, found, fewStudents: distinct.size > 0 && distinct.size < FEW_STUDENTS, canConfirm, confirmed: isConfirmed };
-    if (lowOverlap && !isConfirmed) {
+    const chance = chanceOfMatches(distinct.size, found, key.size);
+    const byChance = !lowOverlap && found > 0 && chance > CHANCE_LIMIT;
+    const canConfirm = (lowOverlap || byChance) && found > 0;
+    const isConfirmed = canConfirm && !!confirmed && confirmed.found === found &&
+      confirmed.distinct === distinct.size && confirmed.keySize === key.size;
+    const keyCheck = {
+      distinct: distinct.size, found, keySize: key.size, chance, odds: oddsText(chance),
+      reason: lowOverlap ? 'low-overlap' : byChance ? 'chance' : null,
+      fewStudents: distinct.size > 0 && distinct.size < FEW_STUDENTS, canConfirm, confirmed: isConfirmed,
+    };
+    if ((lowOverlap || byChance) && !isConfirmed) {
       const n = (x) => x.toLocaleString('en-US');
       const where = keyName ? `“${keyName}”` : 'the loaded key';
-      const lead = distinct.size === 1 ? `The one AnonymousID in this file isn't in ${where}`
-        : found === 0 ? `None of the ${n(distinct.size)} different AnonymousIDs in this file are in ${where}`
-        : `Only ${n(found)} of the ${n(distinct.size)} different AnonymousIDs in this file ${found === 1 ? 'is' : 'are'} in ${where}`;
-      const err = new UserError(`${lead}, so it is probably the wrong key. Nothing was decoded and no student names were added.\n` +
-        `Load the key used to encode the data you sent to the AI tool. If students were added to that key later, load the newest copy.`);
+      let message;
+      if (lowOverlap) {
+        const lead = distinct.size === 1 ? `The one AnonymousID in this file isn't in ${where}`
+          : found === 0 ? `None of the ${n(distinct.size)} different AnonymousIDs in this file are in ${where}`
+          : `Only ${n(found)} of the ${n(distinct.size)} different AnonymousIDs in this file ${found === 1 ? 'is' : 'are'} in ${where}`;
+        message = `${lead}, so it is probably the wrong key. Nothing was decoded and no student names were added.\n` +
+          `Load the key used to encode the data you sent to the AI tool. If students were added to that key later, load the newest copy.`;
+      } else {
+        const lead = distinct.size === 1 ? `The one AnonymousID in this file is in ${where}`
+          : found === distinct.size ? `All ${n(distinct.size)} different AnonymousIDs in this file are in ${where}`
+          : `${n(found)} of the ${n(distinct.size)} different AnonymousIDs in this file are in ${where}`;
+        message = `${lead}, but with ${n(key.size)} students in that key, IDs from an unrelated key would match ` +
+          `${distinct.size === 1 ? 'it' : 'this many'} by chance ${keyCheck.odds}. That's too likely to tell the right key from a wrong one, ` +
+          `so nothing was decoded and no student names were added.\nCheck that this is the key used to encode the data you sent to the AI tool.`;
+      }
+      const err = new UserError(message);
       err.keyCheck = keyCheck;
       throw err;
     }
@@ -1045,7 +1093,7 @@ const Core = (() => {
   }
 
   return {
-    APP_VERSION, APP_RELEASED, COL, STATUS, UserError,
+    APP_VERSION, APP_RELEASED, COL, STATUS, UserError, chanceOfMatches, CHANCE_LIMIT,
     decodeBytes, parseCSV, detectDelimiter, DelimiterChoiceNeeded, tableFromText, toCSV, neutralizeFormula,
     dammCheckDigit, makeAnonId, parseAnonId, KeyStore, keyFromJSON,
     suggestIdColumn, flagFor, suggestNameColumns, samples,
@@ -1247,7 +1295,9 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
             text: `${c.name}: can't be used. Read this way, a quoted value starting on line ${c.line} is never closed, so the file may be damaged.` }))
         : el('div', { class: 'choice' },
         el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase(),
-          text: `${c.name}: ${c.columns} columns (${c.consistent ? 'all rows match' : 'uneven rows'})`,
+          text: c.consistent ? `${c.name}: ${plural(c.columns, 'column')} (all rows match)`
+            : c.maxColumns > c.columns ? `${c.name}: ${plural(c.columns, 'column')} in the header, up to ${fmt(c.maxColumns)} in the rows`
+            : `${c.name}: ${plural(c.columns, 'column')} (uneven rows)`,
           onclick: (ev) => {
             ev.stopPropagation();
             if (ticket !== offered) return;
@@ -1643,8 +1693,11 @@ function runDecode(confirmed = null) {
   const notes = [];
   const kc = res.keyCheck;
   if (kc.confirmed) {
-    notes.push(note('warn', `Decoded because you confirmed the key: only ${fmt(kc.found)} of ${fmt(kc.distinct)} different IDs were found in “${D.key.name}”.`,
-      [`Rows with the other ${plural(kc.distinct - kc.found, 'ID')} are labeled “${Core.STATUS.noMatch}” and have no student information.`]));
+    const missing = kc.distinct - kc.found;
+    notes.push(note('warn', kc.reason === 'chance'
+      ? `Decoded because you confirmed the key: ${fmt(kc.found)} of ${plural(kc.distinct, 'different ID')} ${kc.found === 1 ? 'was' : 'were'} found in “${D.key.name}”, which a wrong key of ${fmt(kc.keySize)} students would match ${kc.odds}.`
+      : `Decoded because you confirmed the key: only ${fmt(kc.found)} of ${fmt(kc.distinct)} different IDs were found in “${D.key.name}”.`,
+      missing ? [`Rows with the other ${plural(missing, 'ID')} are labeled “${Core.STATUS.noMatch}” and have no student information.`] : []));
   }
   if (!c.matched && (c.noMatch || c.invalid)) {
     notes.push(note('warn', 'No rows matched this key. You may have loaded the wrong key.', [`Check that “${D.key.name}” is the key used to encode the data you sent to the AI tool.`]));
@@ -1655,7 +1708,7 @@ function runDecode(confirmed = null) {
   }
   if (res.keyCheck.fewStudents) {
     notes.push(note('warn', `This file has only ${plural(res.keyCheck.distinct, 'student')}, too few for the app to confirm that “${D.key.name}” is the right key.`,
-      ['With so few IDs, a wrong key can still match by chance. Before you act on these results, check that this is the key used to encode the data you sent to the AI tool.']));
+      [`With so few IDs, a wrong key can still match by chance (${res.keyCheck.odds} with a key this size). Before you act on these results, check that this is the key used to encode the data you sent to the AI tool.`]));
   }
   const list = (map) => [...map].slice(0, 20).map(([id, n]) => `${id}${n > 1 ? ` (${n} rows)` : ''}`).join(', ') + (map.size > 20 ? ', …' : '');
   if (c.noMatch) notes.push(note('warn', `${plural(res.noMatchIds.size, 'AnonymousID')} ${res.noMatchIds.size === 1 ? 'is' : 'are'} valid but not in this key.`, [list(res.noMatchIds), 'They may come from a different key, or a newer key may have these students.']));
@@ -1691,13 +1744,16 @@ function showDecodeError(err) {
   if (!kc.canConfirm) return;
   const shownFor = { table: D.table, key: D.key, anonCol: D.anonCol };
   const confirm = el('button', { class: 'btn btn-outline', type: 'button', id: 'dec-confirm',
-    text: `Decode anyway: ${fmt(kc.found)} of ${fmt(kc.distinct)} IDs found in this key`,
+    text: `Decode anyway: ${fmt(kc.found)} of ${plural(kc.distinct, 'ID')} found in this key`,
     onclick: () => {
       if (D.table !== shownFor.table || D.key !== shownFor.key || D.anonCol !== shownFor.anonCol) { clearDecodeResult(); return; }
-      try { runDecode({ found: kc.found, distinct: kc.distinct }); } catch (e) { showDecodeError(e); }
+      try { runDecode({ found: kc.found, distinct: kc.distinct, keySize: kc.keySize }); } catch (e) { showDecodeError(e); }
     } });
+  const missing = kc.distinct - kc.found;
   decErr.append(el('div', { class: 'confirm-row' },
-    el('p', { text: `Only if you're sure “${D.key.name}” is the key used for this file. Rows with the other ${plural(kc.distinct - kc.found, 'ID')} will be labeled “${Core.STATUS.noMatch}” and get no student information.` }),
+    el('p', { text: `Only if you're sure “${D.key.name}” is the key used for this file.` +
+      (kc.reason === 'chance' ? ` A wrong key of this size would match this many ${kc.odds}.` : '') +
+      (missing ? ` Rows with the other ${plural(missing, 'ID')} will be labeled “${Core.STATUS.noMatch}” and get no student information.` : '') }),
     confirm));
 }
 $('#dec-run').addEventListener('click', () => { try { runDecode(); } catch (err) { showDecodeError(err); } });
