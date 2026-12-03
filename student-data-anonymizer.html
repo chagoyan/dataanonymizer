@@ -171,6 +171,10 @@
   summary { cursor: pointer; font-weight: 700; color: var(--orange-dark); }
   .err { background: var(--danger-tint); border: 1px solid #f4c7c2; color: var(--danger); font-weight: 600; font-size: 14px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; white-space: pre-line; }
   .err[hidden] { display: none; }
+  .err .confirm-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f4c7c2; color: var(--ink); font-weight: 400; white-space: normal; }
+  .err .confirm-row p { margin: 0 0 8px; font-size: 13px; }
+  .err .choice { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .err .choice-preview { font-family: var(--mono); font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
   /* ---------- Lookup ---------- */
   .lookup { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -421,38 +425,51 @@ const Core = (() => {
 
   /* ---------- CSV parsing (RFC 4180) ---------- */
 
-  // Counts separators only outside quotes, through the end of the first logical record, so a
-  // quoted header with its own commas, semicolons, tabs or line breaks can't mislead it.
-  // As in parseCSV, a quote opens a quoted value only at the start of a field.
-  function sniffDelimiter(text) {
-    let commas = 0, tabs = 0, semis = 0, inQuotes = false, atFieldStart = true;
-    for (let i = 0; i < text.length; i++) {
-      const c = text[i];
-      if (inQuotes) {
-        if (c === '"') { if (text[i + 1] === '"') i++; else inQuotes = false; }
-        continue;
-      }
-      if (c === '\r' || c === '\n') break;
-      if (c === '"' && atFieldStart) { inQuotes = true; continue; }
-      atFieldStart = c === ',' || c === '\t' || c === ';';
-      if (c === ',') commas++;
-      else if (c === '\t') tabs++;
-      else if (c === ';') semis++;
+  // Separators the app recognizes, in the order they're offered when it has to ask.
+  const DELIMITERS = [
+    { delim: ',', name: 'Comma' },
+    { delim: '\t', name: 'Tab' },
+    { delim: ';', name: 'Semicolon' },
+  ];
+  const SNIFF_RECORDS = 21; // the header row + 20 data rows
+
+  // Parses the first rows with each separator. The right one gives every row the same number
+  // of columns (more than one). Returns { delim } when exactly one separator does that, or when
+  // only one splits the header at all; otherwise { choices } so the user can pick.
+  function detectDelimiter(text) {
+    const readings = [];
+    for (const { delim, name } of DELIMITERS) {
+      let rows;
+      try { rows = parseCSV(text, delim, SNIFF_RECORDS); }
+      catch { continue; } // a quote this separator would open never closes, so it can't be right
+      if (!rows.length || rows[0].length < 2) continue;
+      const columns = rows[0].length;
+      readings.push({ delim, name, columns, consistent: rows.every(r => r.length === columns), header: rows[0] });
     }
-    if (tabs > commas && tabs >= semis) return '\t';
-    if (semis > commas && semis > tabs) return ';';
-    return ',';
+    if (!readings.length) return { delim: ',' }; // a single column whichever way it's read
+    if (readings.length === 1) return { delim: readings[0].delim };
+    const consistent = readings.filter(r => r.consistent);
+    if (consistent.length === 1) return { delim: consistent[0].delim };
+    return { choices: consistent.length ? consistent : readings };
+  }
+
+  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, consistent, header }].
+  class DelimiterChoiceNeeded extends UserError {
+    constructor(name, choices) {
+      super(`“${name}” can be read more than one way. Choose the separator it uses:`);
+      this.choices = choices;
+    }
   }
 
   // Handles quoted fields, "" escapes, delimiters and line breaks inside quotes,
   // CRLF/LF/CR line endings and a UTF-8 byte-order mark.
-  function parseCSV(text) {
+  // maxRecords stops after that many non-blank rows (detection only reads the first few).
+  function parseCSV(text, delim = ',', maxRecords = Infinity) {
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-    const delim = sniffDelimiter(text);
     const rows = [];
-    let row = [], field = '', inQuotes = false, quoteStartRow = 0, i = 0;
+    let row = [], field = '', inQuotes = false, quoteStartRow = 0, i = 0, kept = 0;
     const n = text.length;
-    while (i < n) {
+    while (i < n && kept < maxRecords) {
       const c = text[i];
       if (inQuotes) {
         if (c === '"') {
@@ -466,7 +483,9 @@ const Core = (() => {
       if (c === '"' && field === '') { inQuotes = true; quoteStartRow = rows.length + 1; i++; continue; }
       if (c === delim) { row.push(field); field = ''; i++; continue; }
       if (c === '\r' || c === '\n') {
-        row.push(field); field = ''; rows.push(row); row = [];
+        row.push(field); field = ''; rows.push(row);
+        if (row.some(v => v.trim() !== '')) kept++;
+        row = [];
         i += (c === '\r' && text[i + 1] === '\n') ? 2 : 1;
         continue;
       }
@@ -479,24 +498,11 @@ const Core = (() => {
     return rows.filter(r => r.some(v => v.trim() !== ''));
   }
 
-  // Turn CSV text into { name, headers, rows, notes }. Every row has exactly headers.length cells.
-  function tableFromText(text, name) {
-    const rows = parseCSV(text);
-    if (!rows.length) throw new UserError(`“${name}” is empty.`);
-    if (rows.length === 1) throw new UserError(`“${name}” has a header row but no data rows.`);
-    const notes = [];
-    const headerRow = rows[0];
-    let width = headerRow.length;
-    let ragged = 0;
-    for (let r = 1; r < rows.length; r++) {
-      if (rows[r].length !== headerRow.length) ragged++;
-      if (rows[r].length > width) width = rows[r].length;
-    }
-    const headers = [];
-    const seen = new Map();
+  // Makes header names unique, ignoring case, by adding " (2)", " (3)"… Returns the count renamed.
+  function uniqueHeaders(names) {
+    const headers = [], seen = new Map();
     let renamed = 0;
-    for (let c = 0; c < width; c++) {
-      let h = (headerRow[c] || '').trim() || `Column ${c + 1}`;
+    for (let h of names) {
       const k = h.toLowerCase();
       if (seen.has(k)) {
         let n = seen.get(k) + 1;
@@ -508,10 +514,37 @@ const Core = (() => {
       seen.set(h.toLowerCase(), seen.get(h.toLowerCase()) || 1);
       headers.push(h);
     }
+    return { headers, renamed };
+  }
+
+  // Turn CSV text into { name, headers, rows, notes, delimiter }. Every row has exactly headers.length
+  // cells. Pass { delimiter } once the user has chosen one; otherwise it's detected, and
+  // DelimiterChoiceNeeded is thrown when detection can't decide.
+  function tableFromText(text, name, { delimiter } = {}) {
+    let delim = delimiter;
+    if (!delim) {
+      const d = detectDelimiter(text);
+      if (d.choices) throw new DelimiterChoiceNeeded(name, d.choices);
+      delim = d.delim;
+    }
+    const rows = parseCSV(text, delim);
+    if (!rows.length) throw new UserError(`“${name}” is empty.`);
+    if (rows.length === 1) throw new UserError(`“${name}” has a header row but no data rows.`);
+    const notes = [];
+    const headerRow = rows[0];
+    let width = headerRow.length;
+    let ragged = 0;
+    for (let r = 1; r < rows.length; r++) {
+      if (rows[r].length !== headerRow.length) ragged++;
+      if (rows[r].length > width) width = rows[r].length;
+    }
+    const raw = [];
+    for (let c = 0; c < width; c++) raw.push((headerRow[c] || '').trim() || `Column ${c + 1}`);
+    const { headers, renamed } = uniqueHeaders(raw);
     const data = rows.slice(1).map(r => { const out = r.slice(); while (out.length < width) out.push(''); return out; });
     if (renamed) notes.push(`${renamed} duplicate column ${renamed === 1 ? 'name was' : 'names were'} renamed with a number, e.g. “${headers.find(h => / \(\d+\)$/.test(h))}”.`);
     if (ragged) notes.push(`${ragged} ${ragged === 1 ? 'row has' : 'rows have'} a different number of fields than the header row. Missing fields were left blank; check the preview.`);
-    return { name, headers, rows: data, notes };
+    return { name, headers, rows: data, notes, delimiter: delim };
   }
 
   /* ---------- CSV writing ---------- */
@@ -896,12 +929,15 @@ const Core = (() => {
   // Fewer distinct IDs than this and the wrong-key guard has too little evidence to rely on.
   const FEW_STUDENTS = 5;
 
-  function decode(table, anonCol, key, { keyName } = {}) {
+  // confirmed: { found, distinct } when the user has seen the guard's numbers and chosen to decode
+  // anyway. It only counts if those numbers still match this table and key exactly.
+  function decode(table, anonCol, key, { keyName, confirmed } = {}) {
     // Wrong-key guard. It uses only the ID values, so it still works when the AI tool rewrote
     // or dropped other columns and headers. An ID from a different key is in this key only by
     // chance (key size / 100,000: about 1% for 1,000 students), so with the right key nearly
     // every distinct ID is found and with a wrong key almost none are. Unless more than half
-    // are found, stop before any student information is added.
+    // are found, stop before any student information is added. When some IDs are found, the
+    // user may confirm the key to recover those rows (e.g. the AI invented a few extra IDs).
     const distinct = new Set();
     for (const r of table.rows) {
       const p = parseAnonId(r[anonCol]);
@@ -909,8 +945,11 @@ const Core = (() => {
     }
     let found = 0;
     for (const id of distinct) if (key.byAnon.has(id)) found++;
-    const keyCheck = { distinct: distinct.size, found, fewStudents: distinct.size > 0 && distinct.size < FEW_STUDENTS };
-    if (distinct.size && found * 2 <= distinct.size) {
+    const lowOverlap = distinct.size > 0 && found * 2 <= distinct.size;
+    const canConfirm = lowOverlap && found > 0;
+    const isConfirmed = canConfirm && !!confirmed && confirmed.found === found && confirmed.distinct === distinct.size;
+    const keyCheck = { distinct: distinct.size, found, fewStudents: distinct.size > 0 && distinct.size < FEW_STUDENTS, canConfirm, confirmed: isConfirmed };
+    if (lowOverlap && !isConfirmed) {
       const n = (x) => x.toLocaleString('en-US');
       const where = keyName ? `“${keyName}”` : 'the loaded key';
       const lead = distinct.size === 1 ? `The one AnonymousID in this file isn't in ${where}`
@@ -925,11 +964,13 @@ const Core = (() => {
     // Everything in the results file is untrusted, so the formula guard covers every imported
     // header and every cell, the AnonymousID column included, whether or not the ID is valid.
     let neutralized = 0, neutralizedHeaders = 0;
-    const inHeaders = table.headers.map(h => {
+    // Neutralizing can make two names equal (=Score and '=Score both become '=Score), so names
+    // are made unique again before the added columns are named.
+    const { headers: inHeaders, renamed: renamedHeaders } = uniqueHeaders(table.headers.map(h => {
       const n = neutralizeFormula(h);
       if (n.changed) neutralizedHeaders++;
       return n.value;
-    });
+    }));
     const added = [];
     for (const name of [COL.real, COL.last, COL.first]) added.push(uniqueHeader(name, [...inHeaders, ...added]));
     const statusHeader = uniqueHeader(COL.status, [...inHeaders, ...added]);
@@ -953,7 +994,7 @@ const Core = (() => {
       const ids = entry ? [entry.RealStudentID, entry.LastName || '', entry.FirstName || ''] : ['', '', ''];
       return [...safe.slice(0, anonCol + 1), ...ids, ...safe.slice(anonCol + 1), status];
     });
-    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, neutralizedHeaders, keyCheck, addedCols: added, statusHeader };
+    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, neutralizedHeaders, renamedHeaders, keyCheck, addedCols: added, statusHeader };
   }
 
   /* ---------- Lookup ---------- */
@@ -989,7 +1030,7 @@ const Core = (() => {
 
   return {
     APP_VERSION, APP_RELEASED, COL, STATUS, UserError,
-    decodeBytes, parseCSV, tableFromText, toCSV, neutralizeFormula,
+    decodeBytes, parseCSV, detectDelimiter, DelimiterChoiceNeeded, tableFromText, toCSV, neutralizeFormula,
     dammCheckDigit, makeAnonId, parseAnonId, KeyStore, keyFromJSON,
     suggestIdColumn, flagFor, suggestNameColumns, samples,
     encode, detectAnonColumn, decode, lookup, timestamp, isoLocal,
@@ -1114,6 +1155,7 @@ function note(kind, title, items) {
 }
 function showError(box, err) {
   if (!(err instanceof Core.UserError)) console.error(err);
+  delete box.dataset.kind;
   box.textContent = err && err.message ? err.message : String(err);
   box.hidden = false;
 }
@@ -1144,17 +1186,49 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     if (!file) return;
     const mine = ++ticket;
     errorBox.hidden = true;
+    let text;
     try {
-      const text = Core.decodeBytes(await file.arrayBuffer());
-      if (mine !== ticket) return;
-      showLoaded(file.name, await onLoad(text, file.name));
+      text = Core.decodeBytes(await file.arrayBuffer());
     } catch (err) {
-      if (mine !== ticket) return;
-      showError(errorBox, err);
-      reset(true);
+      if (mine === ticket) { showError(errorBox, err); reset(true); }
+      return;
     } finally {
       input.value = '';
     }
+    if (mine !== ticket) return;
+    await load(text, file.name, {});
+  }
+  // Runs onLoad for the current ticket. opts.delimiter is set once the user has chosen one.
+  async function load(text, name, opts) {
+    const mine = ticket;
+    try { showLoaded(name, await onLoad(text, name, opts)); }
+    catch (err) {
+      if (mine !== ticket) return;
+      showError(errorBox, err);
+      reset(true);
+      if (err.choices) offerDelimiters(text, name, err.choices);
+    }
+  }
+  // The file's separator was ambiguous: show how each choice reads the first row and let the
+  // user pick. A choice counts only while nothing newer has been loaded or cleared here.
+  function offerDelimiters(text, name, choices) {
+    const offered = ticket;
+    const preview = (header) => {
+      const line = header.map(h => h.replace(/\s+/g, ' ').trim()).join('  |  ');
+      return line.length > 140 ? line.slice(0, 139) + '…' : line;
+    };
+    errorBox.append(el('div', { class: 'confirm-row' },
+      el('p', { text: 'Each choice below shows how it reads the first row.' }),
+      choices.map(c => el('div', { class: 'choice' },
+        el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase(),
+          text: `${c.name}: ${c.columns} columns` + (c.consistent ? '' : ', uneven rows'),
+          onclick: () => {
+            if (ticket !== offered) return;
+            ++ticket;
+            errorBox.hidden = true;
+            load(text, name, { delimiter: c.delim });
+          } }),
+        el('span', { class: 'choice-preview', text: preview(c.header) })))));
   }
   function showLoaded(name, subtitle) {
     zone.classList.add('loaded');
@@ -1182,8 +1256,7 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     async loadText(text, name) {
       ++ticket; // supersedes any file read still in progress
       errorBox.hidden = true;
-      try { showLoaded(name, await onLoad(text, name)); }
-      catch (err) { showError(errorBox, err); reset(true); }
+      await load(text, name, {});
     },
   };
 }
@@ -1214,8 +1287,8 @@ const encErr = $('#enc-err');
 
 const encSrcDrop = setupDrop('drop-enc-src', {
   errorBox: encErr,
-  onLoad: (text, name) => {
-    const t = Core.tableFromText(text, name);
+  onLoad: (text, name, opts) => {
+    const t = Core.tableFromText(text, name, opts);
     if (t.headers.some(h => h.toLowerCase().replace(/[^a-z0-9]/g, '') === 'anonymousid')) {
       throw new Core.UserError(`“${name}” already has an AnonymousID column, so it looks already pseudonymized. Load the original export instead.`);
     }
@@ -1444,8 +1517,8 @@ const decErr = $('#dec-err');
 
 const decResDrop = setupDrop('drop-dec-res', {
   errorBox: decErr,
-  onLoad: (text, name) => {
-    const t = Core.tableFromText(text, name);
+  onLoad: (text, name, opts) => {
+    const t = Core.tableFromText(text, name, opts);
     D.table = t;
     $('#dec-demo-banner').hidden = true; // the demo button shows it again after loading demo files
     D.anonCol = Core.detectAnonColumn(t);
@@ -1466,7 +1539,11 @@ const decKeyDrop = setupDrop('drop-dec-key', {
   onClear: () => { D.key = null; renderDecodeConfig(); },
 });
 
-function clearDecodeResult() { D.result = null; $('#dec-results').hidden = true; }
+function clearDecodeResult() {
+  D.result = null; $('#dec-results').hidden = true;
+  // A wrong-key stop and its confirm button apply only to the files and column they were shown for.
+  if (decErr.dataset.kind === 'guard') { decErr.hidden = true; decErr.replaceChildren(); delete decErr.dataset.kind; }
+}
 
 function renderDecodeConfig() {
   clearDecodeResult();
@@ -1515,11 +1592,11 @@ function renderLookup() {
   out.replaceChildren(el('div', { class: 'table-wrap' }, tbl));
 }
 
-function runDecode() {
+function runDecode(confirmed = null) {
   decErr.hidden = true;
   clearDecodeResult(); // a stopped decode must never leave an earlier result downloadable
   const t = D.table;
-  const res = Core.decode(t, D.anonCol, D.key.key, { keyName: D.key.name });
+  const res = Core.decode(t, D.anonCol, D.key.key, { keyName: D.key.name, confirmed });
   D.result = { name: `decoded_${Core.timestamp()}.csv`, csv: Core.toCSV(res.headers, res.rows) };
   const c = res.counts;
   const problems = c.noMatch + c.invalid + c.missing;
@@ -1533,6 +1610,11 @@ function runDecode() {
   );
 
   const notes = [];
+  const kc = res.keyCheck;
+  if (kc.confirmed) {
+    notes.push(note('warn', `Decoded because you confirmed the key: only ${fmt(kc.found)} of ${fmt(kc.distinct)} different IDs were found in “${D.key.name}”.`,
+      [`Rows with the other ${plural(kc.distinct - kc.found, 'ID')} are labeled “${Core.STATUS.noMatch}” and have no student information.`]));
+  }
   if (!c.matched && (c.noMatch || c.invalid)) {
     notes.push(note('warn', 'No rows matched this key. You may have loaded the wrong key.', [`Check that “${D.key.name}” is the key used to encode the data you sent to the AI tool.`]));
   } else if (!problems) {
@@ -1551,7 +1633,8 @@ function runDecode() {
   if (res.neutralized || res.neutralizedHeaders) {
     const what = [res.neutralized ? plural(res.neutralized, 'cell') : null, res.neutralizedHeaders ? plural(res.neutralizedHeaders, 'column name') : null].filter(Boolean).join(' and ');
     const one = res.neutralized + res.neutralizedHeaders === 1;
-    notes.push(note('info', `${what} starting with =, +, - or @ got a leading apostrophe so spreadsheets treat ${one ? 'it' : 'them'} as text, not formulas.`));
+    notes.push(note('info', `${what} starting with =, +, - or @ got a leading apostrophe so spreadsheets treat ${one ? 'it' : 'them'} as text, not formulas.`,
+      res.renamedHeaders ? [`${plural(res.renamedHeaders, 'column name')} then matched another column, so a number was added to keep every name unique.`] : []));
   }
   if (t.notes.length) notes.push(note('warn', 'About the results file', t.notes));
   $('#dec-notes').replaceChildren(...notes);
@@ -1567,7 +1650,26 @@ function runDecode() {
   $('#dec-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-$('#dec-run').addEventListener('click', () => { try { runDecode(); } catch (err) { showError(decErr, err); } });
+// Shows a decode error. For a wrong-key stop where some IDs were found, adds a button that states
+// the numbers and decodes anyway. The stop stays the default; the button is the user's call.
+function showDecodeError(err) {
+  showError(decErr, err);
+  const kc = err && err.keyCheck;
+  if (!kc) return;
+  decErr.dataset.kind = 'guard';
+  if (!kc.canConfirm) return;
+  const shownFor = { table: D.table, key: D.key, anonCol: D.anonCol };
+  const confirm = el('button', { class: 'btn btn-outline', type: 'button', id: 'dec-confirm',
+    text: `Decode anyway: ${fmt(kc.found)} of ${fmt(kc.distinct)} IDs found in this key`,
+    onclick: () => {
+      if (D.table !== shownFor.table || D.key !== shownFor.key || D.anonCol !== shownFor.anonCol) { clearDecodeResult(); return; }
+      try { runDecode({ found: kc.found, distinct: kc.distinct }); } catch (e) { showDecodeError(e); }
+    } });
+  decErr.append(el('div', { class: 'confirm-row' },
+    el('p', { text: `Only if you're sure “${D.key.name}” is the key used for this file. Rows with the other ${plural(kc.distinct - kc.found, 'ID')} will be labeled “${Core.STATUS.noMatch}” and get no student information.` }),
+    confirm));
+}
+$('#dec-run').addEventListener('click', () => { try { runDecode(); } catch (err) { showDecodeError(err); } });
 $('#dl-dec').addEventListener('click', () => D.result && download(D.result.name, D.result.csv, 'text/csv;charset=utf-8'));
 
 $('#dec-demo').addEventListener('click', async () => {
