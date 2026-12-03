@@ -173,8 +173,10 @@
   .err[hidden] { display: none; }
   .err .confirm-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f4c7c2; color: var(--ink); font-weight: 400; white-space: normal; }
   .err .confirm-row p { margin: 0 0 8px; font-size: 13px; }
-  .err .choice { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
-  .err .choice-preview { font-family: var(--mono); font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .chooser { text-align: left; }
+  .chooser p { margin: 4px 0 6px; font-size: 13px; color: var(--gray); }
+  .chooser .choice { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .chooser .choice-preview { font-family: var(--mono); font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
   /* ---------- Lookup ---------- */
   .lookup { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -433,9 +435,11 @@ const Core = (() => {
   ];
   const SNIFF_RECORDS = 21; // the header row + 20 data rows
 
-  // Parses the first rows with each separator. The right one gives every row the same number
-  // of columns (more than one). Returns { delim } when exactly one separator does that, or when
-  // only one splits the header at all; otherwise { choices } so the user can pick.
+  // Parses the header row and first 20 data rows with each separator. When only one separator
+  // splits the header into more than one column, it's used. When two or more do, the user
+  // chooses. Whether each reading gives every row the same column count is shown as a hint,
+  // not used to decide: a ragged file read correctly and a wrong reading that happens to come
+  // out even look alike, so picking the even one could silently split the wrong columns.
   function detectDelimiter(text) {
     const readings = [];
     for (const { delim, name } of DELIMITERS) {
@@ -448,9 +452,7 @@ const Core = (() => {
     }
     if (!readings.length) return { delim: ',' }; // a single column whichever way it's read
     if (readings.length === 1) return { delim: readings[0].delim };
-    const consistent = readings.filter(r => r.consistent);
-    if (consistent.length === 1) return { delim: consistent[0].delim };
-    return { choices: consistent.length ? consistent : readings };
+    return { choices: readings };
   }
 
   // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, consistent, header }].
@@ -1181,10 +1183,17 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
   // Each load takes a ticket. Resetting or starting a newer load makes older tickets stale, so a
   // slow read that finishes after "Clear all data" or after a newer drop is thrown away.
   let ticket = 0;
+  // The separator chooser sits under this drop zone, apart from the error box the panel's two
+  // drop zones share, so loading the other file doesn't hide it. Its buttons hold the file's
+  // text, so it's emptied on every reset and every new load, including Clear all data.
+  const chooser = el('div', { class: 'note warn chooser', id: `${id}-chooser`, hidden: true });
+  zone.after(chooser);
+  function clearChooser() { chooser.hidden = true; chooser.replaceChildren(); }
 
   async function handle(file) {
     if (!file) return;
     const mine = ++ticket;
+    clearChooser();
     errorBox.hidden = true;
     let text;
     try {
@@ -1204,31 +1213,34 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     try { showLoaded(name, await onLoad(text, name, opts)); }
     catch (err) {
       if (mine !== ticket) return;
-      showError(errorBox, err);
-      reset(true);
-      if (err.choices) offerDelimiters(text, name, err.choices);
+      if (err.choices) { reset(true); offerDelimiters(text, name, err); }
+      else { showError(errorBox, err); reset(true); }
     }
   }
   // The file's separator was ambiguous: show how each choice reads the first row and let the
   // user pick. A choice counts only while nothing newer has been loaded or cleared here.
-  function offerDelimiters(text, name, choices) {
+  function offerDelimiters(text, name, err) {
     const offered = ticket;
     const preview = (header) => {
       const line = header.map(h => h.replace(/\s+/g, ' ').trim()).join('  |  ');
       return line.length > 140 ? line.slice(0, 139) + '…' : line;
     };
-    errorBox.append(el('div', { class: 'confirm-row' },
-      el('p', { text: 'Each choice below shows how it reads the first row.' }),
-      choices.map(c => el('div', { class: 'choice' },
+    chooser.replaceChildren(
+      el('b', { text: err.message }),
+      el('p', { text: 'Each choice shows how it reads the first row, and whether the first 20 rows all have that many columns.' }),
+      ...err.choices.map(c => el('div', { class: 'choice' },
         el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase(),
-          text: `${c.name}: ${c.columns} columns` + (c.consistent ? '' : ', uneven rows'),
-          onclick: () => {
+          text: `${c.name}: ${c.columns} columns (${c.consistent ? 'all rows match' : 'uneven rows'})`,
+          onclick: (ev) => {
+            ev.stopPropagation();
             if (ticket !== offered) return;
             ++ticket;
+            clearChooser();
             errorBox.hidden = true;
             load(text, name, { delimiter: c.delim });
           } }),
-        el('span', { class: 'choice-preview', text: preview(c.header) })))));
+        el('span', { class: 'choice-preview', text: preview(c.header) }))));
+    chooser.hidden = false;
   }
   function showLoaded(name, subtitle) {
     zone.classList.add('loaded');
@@ -1239,6 +1251,7 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
   }
   function reset(callClear) {
     ticket++;
+    clearChooser();
     zone.classList.remove('loaded');
     zone.replaceChildren(input, ...original);
     if (callClear) onClear();
@@ -1255,6 +1268,7 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     // Load text directly (used by demo mode).
     async loadText(text, name) {
       ++ticket; // supersedes any file read still in progress
+      clearChooser();
       errorBox.hidden = true;
       await load(text, name, {});
     },
@@ -1694,6 +1708,7 @@ $('#clear-all').addEventListener('click', () => {
   for (const url of liveUrls) URL.revokeObjectURL(url);
   liveUrls.clear();
   encErr.hidden = decErr.hidden = true;
+  encErr.replaceChildren(); decErr.replaceChildren(); delete decErr.dataset.kind;
   $('#enc-demo-banner').hidden = $('#dec-demo-banner').hidden = true;
   $('#enc-sort').checked = true;
   for (const t of ['#enc-preview', '#enc-out-preview', '#dec-preview', '#dec-out-preview']) $(t).replaceChildren();
