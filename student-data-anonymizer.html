@@ -1,0 +1,1504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Security: this policy blocks every network connection from this page (no fetch, no external
+     scripts, fonts or images). Student data cannot leave the browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Student Data Anonymizer</title>
+<link rel="icon" href="data:image/webp;base64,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">
+<style>
+  :root {
+    --orange: #E8641B;
+    --orange-dark: #A9440B;
+    --orange-tint: #FDF1E8;
+    --black: #141414;
+    --ink: #222326;
+    --gray: #575C64;
+    --gray-mid: #9A9EA5;
+    --gray-light: #E4E5E8;
+    --bg: #F4F4F5;
+    --white: #FFFFFF;
+    --danger: #B42318;
+    --danger-tint: #FEF3F2;
+    --ok: #1F7A3D;
+    --ok-tint: #EDF7F0;
+    --radius: 10px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+  button, input, select { font: inherit; }
+  code { font-family: var(--mono); font-size: .92em; background: #f0f0f2; padding: 0 4px; border-radius: 4px; }
+
+  /* ---------- Header ---------- */
+  header.top { background: var(--black); color: var(--white); border-bottom: 5px solid var(--orange); }
+  .top-inner { max-width: 1060px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { width: 68px; height: 68px; flex: none; }
+  .brand small { display: block; color: var(--orange); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
+  .brand h1 { margin: 0; font-size: 25px; line-height: 1.2; font-weight: 800; }
+  .top-right { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #3a3b3f; border-radius: 999px; padding: 5px 12px; font-size: 13px; color: #d9dadd; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+  .btn-clear { background: transparent; color: #fff; border: 1px solid var(--orange); border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  .btn-clear:hover { background: var(--orange); }
+
+  /* ---------- Tabs ---------- */
+  nav.tabs { max-width: 1060px; margin: 0 auto; padding: 16px 20px 0; display: flex; gap: 6px; border-bottom: 1px solid var(--gray-light); }
+  .tab { border: 0; background: transparent; padding: 10px 22px 9px; font-weight: 800; font-size: 17px; color: var(--gray); border-bottom: 3px solid transparent; cursor: pointer; text-align: left; margin-bottom: -1px; }
+  .tab[aria-selected="true"] { color: var(--black); border-bottom-color: var(--orange); }
+  .tab:hover { color: var(--black); }
+  .tab-sub { display: block; font-weight: 500; font-size: 12px; color: var(--gray); }
+
+  main { max-width: 1060px; margin: 0 auto; padding: 8px 20px 32px; }
+  .panel[hidden] { display: none; }
+  .lede-row { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin: 14px 0 16px; }
+  .lede { color: var(--gray); margin: 0; max-width: 700px; }
+
+  /* ---------- Cards / steps ---------- */
+  .card { background: var(--white); border: 1px solid var(--gray-light); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .card h2 .num { width: 28px; height: 28px; border-radius: 50%; background: var(--orange); color: var(--white); display: inline-grid; place-items: center; font-size: 14px; flex: none; }
+  .card .help { color: var(--gray); margin: 0 0 14px; font-size: 14px; }
+  .card h3 { font-size: 15px; margin: 20px 0 6px; }
+  .sub-help { color: var(--gray); font-size: 13px; margin: 0 0 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .row2 { grid-template-columns: 1fr; } }
+
+  /* ---------- Drop zones ---------- */
+  .field { display: block; font-weight: 700; margin-bottom: 6px; }
+  .opt { font-size: 11px; font-weight: 700; color: var(--gray); background: var(--gray-light); border-radius: 999px; padding: 1px 8px; margin-left: 4px; vertical-align: 1px; }
+  .drop { border: 2px dashed var(--gray-mid); border-radius: var(--radius); padding: 18px; text-align: center; cursor: pointer; background: #fafafa; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--orange); background: var(--orange-tint); }
+  .drop strong { display: block; font-size: 15px; }
+  .drop span { font-size: 13px; color: var(--gray); }
+  .drop input { display: none; }
+  .drop.loaded { border-style: solid; border-color: var(--orange); background: var(--orange-tint); text-align: left; cursor: default; }
+  .file-info { display: flex; align-items: center; gap: 12px; }
+  .file-info .ico { width: 34px; height: 40px; flex: none; }
+  .file-info .meta { flex: 1; min-width: 0; }
+  .file-info .fname { font-weight: 700; overflow-wrap: anywhere; }
+  .file-info .fsub { font-size: 13px; color: var(--gray); }
+  .drop-help { font-size: 13px; color: var(--gray); margin: 8px 0 0; }
+  .link-btn { background: none; border: 0; color: var(--orange-dark); text-decoration: underline; cursor: pointer; padding: 0; font-size: 13px; font-weight: 600; }
+
+  /* ---------- Controls ---------- */
+  select, input[type="search"] { border: 1px solid var(--gray-mid); border-radius: 8px; padding: 8px 10px; background: var(--white); width: 100%; max-width: 520px; min-width: 0; text-overflow: ellipsis; }
+  select:focus, button:focus-visible, input:focus-visible, .drop:focus-visible { outline: 3px solid rgba(232,100,27,.4); outline-offset: 1px; }
+  .name-maps { display: flex; gap: 16px; flex-wrap: wrap; }
+  .name-maps > div { flex: 1 1 240px; min-width: 0; max-width: 400px; }
+  .name-maps label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 4px; }
+
+  .chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; }
+  .chk { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--gray-light); border-radius: 8px; padding: 8px 10px; cursor: pointer; background: var(--white); }
+  .chk:hover { border-color: var(--gray-mid); }
+  .chk.on { border-color: var(--ok); background: var(--ok-tint); }
+  .chk.flagged.on { border-color: var(--danger); background: var(--danger-tint); }
+  .chk input { margin-top: 3px; accent-color: var(--orange); width: 16px; height: 16px; flex: none; }
+  .chk .body { min-width: 0; }
+  .chk .cname { font-weight: 700; word-break: break-word; }
+  .chk .csample { display: block; font-size: 12px; color: var(--gray); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--danger); background: var(--danger-tint); border: 1px solid #f4c7c2; border-radius: 4px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+  .mini-actions { display: flex; gap: 16px; margin: 10px 0 0; flex-wrap: wrap; align-items: center; }
+  .count-line { font-size: 13px; color: var(--gray); margin-left: auto; }
+  .toggle { display: flex; gap: 9px; align-items: flex-start; margin-top: 18px; cursor: pointer; }
+  .toggle input { margin-top: 4px; accent-color: var(--orange); width: 16px; height: 16px; }
+  .toggle small { display: block; color: var(--gray); font-size: 13px; }
+
+  /* ---------- Buttons ---------- */
+  .btn { border: 0; border-radius: 8px; padding: 11px 20px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-primary { background: var(--orange); color: var(--white); }
+  .btn-primary:hover { background: var(--orange-dark); }
+  .btn:disabled, .btn:disabled:hover { background: var(--gray-mid); cursor: not-allowed; }
+  .btn-dark { background: var(--black); color: var(--white); }
+  .btn-dark:hover { background: #333; }
+  .btn-danger { background: var(--danger); color: var(--white); }
+  .btn-danger:hover { background: #8f1c13; }
+  .btn-outline { background: var(--white); color: var(--black); border: 1px solid var(--gray-mid); }
+  .btn-outline:hover { border-color: var(--orange); }
+  .btn-demo { background: var(--white); color: var(--orange-dark); border: 1px dashed var(--orange); padding: 8px 14px; font-size: 14px; }
+  .btn-demo:hover { background: var(--orange-tint); }
+  .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+  .hint { color: var(--gray); font-size: 13px; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap { overflow: auto; border: 1px solid var(--gray-light); border-radius: 8px; max-height: 330px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--gray-light); text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  th { background: #f7f7f8; position: sticky; top: 0; font-weight: 700; z-index: 1; }
+  .mono { font-family: var(--mono); }
+  .c-id { background: var(--orange-tint) !important; }
+  th.c-id { color: var(--orange-dark); }
+  .c-out { color: var(--gray-mid); background: repeating-linear-gradient(135deg, #fff, #fff 6px, #f5f5f6 6px, #f5f5f6 12px); }
+  .c-out.th, th.c-out { text-decoration: line-through; }
+  .c-add { background: var(--ok-tint) !important; }
+  td.bad { color: var(--danger); font-weight: 700; }
+  td.good { color: var(--ok); font-weight: 600; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--gray); margin: 0 0 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid var(--gray-light); }
+
+  /* ---------- Results ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+  .stat { background: #f7f7f8; border-radius: 8px; padding: 10px 14px; }
+  .stat b { display: block; font-size: 23px; line-height: 1.2; color: var(--black); }
+  .stat span { font-size: 13px; color: var(--gray); }
+  .stat.warn { background: var(--danger-tint); }
+  .stat.warn b { color: var(--danger); }
+  .note { border-radius: 8px; padding: 11px 14px; margin: 10px 0; font-size: 14px; }
+  .note.info { background: #f1f2f4; }
+  .note.warn { background: var(--danger-tint); border: 1px solid #f4c7c2; }
+  .note.good { background: var(--ok-tint); border: 1px solid #bfe0c9; }
+  .note ul { margin: 6px 0 0; padding-left: 20px; }
+  .note li { margin: 2px 0; }
+  .note > b { color: var(--black); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 0; font-size: 14px; }
+  dl.facts dt { color: var(--gray); }
+  dl.facts dd { margin: 0; word-break: break-word; }
+  .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+  @media (max-width: 760px) { .dl-grid { grid-template-columns: 1fr; } }
+  .dl { border-radius: var(--radius); padding: 16px 18px; }
+  .dl h3 { margin: 0 0 6px; font-size: 16px; }
+  .dl p { margin: 0 0 10px; font-size: 14px; }
+  .dl.data { background: #f7f7f8; border: 1px solid var(--gray-light); }
+  .dl.secret { background: var(--danger-tint); border: 2px solid var(--danger); }
+  .warnline { font-weight: 700; color: var(--danger); }
+  .dl .fn { font-family: var(--mono); font-size: 12px; color: var(--gray); display: block; margin-top: 8px; word-break: break-all; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; color: var(--orange-dark); }
+  .err { background: var(--danger-tint); border: 1px solid #f4c7c2; color: var(--danger); font-weight: 600; font-size: 14px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; white-space: pre-line; }
+  .err[hidden] { display: none; }
+
+  /* ---------- Lookup ---------- */
+  .lookup { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .lookup input { flex: 1; min-width: 0; max-width: 520px; }
+  .lookup-out { margin-top: 10px; }
+  .lookup-out table { max-width: 640px; }
+
+  footer { max-width: 1060px; margin: 0 auto; padding: 0 20px 40px; color: var(--gray); font-size: 13px; }
+  footer .card { font-size: 13px; }
+  footer p { margin: 4px 0; }
+  .demo-banner { background: #FFF8E1; border: 1px solid #F3D27A; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 14px; }
+  .demo-banner[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <img class="logo" src="data:image/webp;base64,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" alt="CHS Technology Pathway logo">
+    <div class="brand">
+      <small>CHS Technology Pathway</small>
+      <h1>Student Data Anonymizer</h1>
+    </div>
+    <div class="top-right">
+      <span class="pill" title="This page is blocked from making any network connection."><span class="dot"></span>Offline · no data leaves this computer</span>
+      <button class="btn-clear" id="clear-all" type="button">Clear all data</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tab-encode" aria-selected="true" aria-controls="panel-encode">1 · Encode<span class="tab-sub">Before sharing with AI</span></button>
+  <button class="tab" role="tab" id="tab-decode" aria-selected="false" aria-controls="panel-decode">2 · Decode<span class="tab-sub">After results come back</span></button>
+</nav>
+
+<main>
+<!-- ============================== ENCODE ============================== -->
+<section class="panel" id="panel-encode" role="tabpanel" aria-labelledby="tab-encode">
+  <div class="lede-row">
+    <p class="lede">Swap real student IDs for random <b>AnonymousIDs</b> and keep only the columns you choose. You get a pseudonymized file to analyze with an approved AI tool and a private key that brings back IDs and names later.</p>
+    <button class="btn btn-demo" id="enc-demo" type="button">Try it with demo data</button>
+  </div>
+  <div class="demo-banner" id="enc-demo-banner" hidden>Demo mode: everything below uses fictional students built into this page.</div>
+
+  <div class="card">
+    <h2><span class="num">1</span>Load files</h2>
+    <div class="row2">
+      <div>
+        <span class="field">Student data CSV</span>
+        <div class="drop" id="drop-enc-src" tabindex="0" role="button" aria-label="Choose the student data CSV">
+          <input type="file" accept=".csv,.tsv,.txt,text/csv">
+          <strong>Drop a CSV here or click to choose</strong>
+          <span>An Aeries export, admin list or roster</span>
+        </div>
+      </div>
+      <div>
+        <span class="field">Key file <span class="opt">optional</span></span>
+        <div class="drop" id="drop-enc-key" tabindex="0" role="button" aria-label="Choose an existing key file">
+          <input type="file" accept=".json,application/json">
+          <strong>Drop a key (.json) here or click to choose</strong>
+          <span>Your school-year master key or a project key</span>
+        </div>
+        <p class="drop-help">Load a key so returning students keep the same AnonymousID. New students are added to it. Leave empty to start a new key. A shared key also makes files easier to link together, so use a fresh key for one-off analyses.</p>
+      </div>
+    </div>
+    <div class="err" id="enc-err" hidden></div>
+  </div>
+
+  <div class="card" id="enc-config" hidden>
+    <h2><span class="num">2</span>Choose what to share</h2>
+
+    <h3>Student ID column</h3>
+    <p class="sub-help">This column is replaced by <code>AnonymousID</code>. The real ID goes only into the key.</p>
+    <select id="enc-id" aria-label="Student ID column"></select>
+
+    <h3>Names to keep in the key</h3>
+    <p class="sub-help">Names never go in the shared file. They're saved in the key so decoded results show who each student is.</p>
+    <div class="name-maps">
+      <div><label for="enc-last">Last name (or full name)</label><select id="enc-last"></select></div>
+      <div><label for="enc-first">First name</label><select id="enc-first"></select></div>
+    </div>
+
+    <h3>Columns to include in the shared file</h3>
+    <p class="sub-help">Nothing is included until you tick it. Columns marked <span class="flag">⚠</span> look like they could identify a student. Header checks help but aren't a full privacy review, so look at every column you tick.</p>
+    <div class="chk-grid" id="enc-cols"></div>
+    <div class="mini-actions">
+      <button class="link-btn" type="button" id="enc-sel-safe">Select all unflagged</button>
+      <button class="link-btn" type="button" id="enc-sel-none">Deselect all</button>
+      <span class="count-line" id="enc-count"></span>
+    </div>
+
+    <label class="toggle">
+      <input type="checkbox" id="enc-sort" checked>
+      <span>Sort rows by AnonymousID <span class="opt">recommended</span>
+        <small>Exports sorted by last name can reveal who's who by row position. Each student's rows stay together. Untick to keep the original order.</small></span>
+    </label>
+
+    <h3>Preview</h3>
+    <div class="legend"><span><i style="background:var(--orange-tint);border-color:var(--orange)"></i>becomes AnonymousID</span><span><i style="background:var(--ok-tint);border-color:var(--ok)"></i>shared</span><span><i style="background:#e9e9eb;border-color:var(--gray-mid)"></i>left out (struck through)</span></div>
+    <div class="table-wrap"><table id="enc-preview"></table></div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="enc-run" type="button">Encode</button>
+      <span class="hint" id="enc-run-hint"></span>
+    </div>
+  </div>
+
+  <div class="card" id="enc-results" hidden>
+    <h2><span class="num">3</span>Review and download</h2>
+    <div class="stats" id="enc-stats"></div>
+    <div id="enc-notes"></div>
+
+    <h3>Exactly what will be shared <span class="hint" id="enc-out-count"></span></h3>
+    <div class="table-wrap"><table id="enc-out-preview"></table></div>
+
+    <div class="dl-grid" style="margin-top:16px">
+      <div class="dl data">
+        <h3>Pseudonymized data (.csv)</h3>
+        <p>Real IDs are replaced and only the columns you chose are included. <b>Review it before sharing</b>, and use only district-approved AI tools. Removing names lowers the risk, but the remaining columns can still point to a student.</p>
+        <button class="btn btn-dark" id="dl-data" type="button">Download pseudonymized CSV</button>
+        <span class="fn" id="fn-data"></span>
+      </div>
+      <div class="dl secret">
+        <h3 id="key-title">Key file (.json)</h3>
+        <p class="warnline">⚠ This file links fake IDs to real students. Keep it on this computer. Do not upload or share.</p>
+        <p id="key-sub"></p>
+        <p style="font-size:13px">Store it in a district-approved place, not a folder that syncs to a personal Google Drive, iCloud or Dropbox account.</p>
+        <button class="btn btn-danger" id="dl-key" type="button">Download key</button>
+        <span class="fn" id="fn-key"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== DECODE ============================== -->
+<section class="panel" id="panel-decode" role="tabpanel" aria-labelledby="tab-decode" hidden>
+  <div class="lede-row">
+    <p class="lede">Load what came back from the AI tool together with the matching key. Each row gets the student's real ID and name, and a <code>DecodeStatus</code> so nothing slips through undecoded.</p>
+    <button class="btn btn-demo" id="dec-demo" type="button">Try it with demo data</button>
+  </div>
+  <div class="demo-banner" id="dec-demo-banner" hidden>Demo mode: fictional AI results and a demo key. One ID was deliberately altered and one isn't in the key, so you can see how problems are flagged.</div>
+
+  <div class="card">
+    <h2><span class="num">1</span>Load files</h2>
+    <div class="row2">
+      <div>
+        <span class="field">Results CSV</span>
+        <div class="drop" id="drop-dec-res" tabindex="0" role="button" aria-label="Choose the results CSV">
+          <input type="file" accept=".csv,.tsv,.txt,text/csv">
+          <strong>Drop a CSV here or click to choose</strong>
+          <span>Needs a column of AnonymousIDs like <code>S-482719</code></span>
+        </div>
+      </div>
+      <div>
+        <span class="field">Key file</span>
+        <div class="drop" id="drop-dec-key" tabindex="0" role="button" aria-label="Choose the key file">
+          <input type="file" accept=".json,application/json">
+          <strong>Drop the key (.json) here or click to choose</strong>
+          <span>The KEY_DO_NOT_SHARE file used to encode</span>
+        </div>
+      </div>
+    </div>
+    <div class="err" id="dec-err" hidden></div>
+  </div>
+
+  <div class="card" id="dec-lookup-card" hidden>
+    <h2>Quick lookup</h2>
+    <p class="help">Type an AnonymousID, a student ID or part of a name to find the match in the loaded key.</p>
+    <div class="lookup"><input type="search" id="dec-lookup" placeholder="e.g. S-482719, 0041872 or Garcia" autocomplete="off" spellcheck="false" aria-label="Look up a student in the key"></div>
+    <div class="lookup-out" id="dec-lookup-out"></div>
+  </div>
+
+  <div class="card" id="dec-config" hidden>
+    <h2><span class="num">2</span>Check the ID column</h2>
+    <label class="field" for="dec-anon">AnonymousID column in the results</label>
+    <select id="dec-anon"></select>
+    <p class="hint" id="dec-anon-hint"></p>
+    <h3>Results preview</h3>
+    <div class="table-wrap"><table id="dec-preview"></table></div>
+    <div class="actions">
+      <button class="btn btn-primary" id="dec-run" type="button">Decode</button>
+      <span class="hint" id="dec-run-hint"></span>
+    </div>
+  </div>
+
+  <div class="card" id="dec-results" hidden>
+    <h2><span class="num">3</span>Review and download</h2>
+    <div class="stats" id="dec-stats"></div>
+    <div id="dec-notes"></div>
+    <h3>Decoded preview <span class="hint" id="dec-out-count"></span></h3>
+    <div class="table-wrap"><table id="dec-out-preview"></table></div>
+    <div class="dl secret" style="margin-top:16px">
+      <h3>Decoded results (.csv)</h3>
+      <p class="warnline">⚠ This file contains real student IDs and names. Keep it on this computer.</p>
+      <button class="btn btn-danger" id="dl-dec" type="button">Download decoded CSV</button>
+      <span class="fn" id="fn-dec"></span>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="card">
+    <p><b>How this protects student data:</b> files are read inside this browser tab. The page is blocked from making any network connection, uses no cookies or browser storage, and saves nothing. <b>Clear all data</b> resets the page; closing the tab is the surest way to drop everything from memory.</p>
+    <p><b>Pseudonymized, not anonymous:</b> the key can restore identities, and the columns you share can still point to a student. Using this tool doesn't by itself make sharing FERPA-compliant. Share only with district-approved services and follow district policy.</p>
+    <p><b>AnonymousIDs</b> look like <code>S-482719</code>: five random digits from the browser's cryptographic generator plus a check digit (Damm algorithm) that catches mistyped or swapped digits. They contain nothing derived from real IDs.</p>
+    <p>Student Data Anonymizer v<span id="app-version"></span> · released <span id="app-date"></span> · CHS Technology Pathway</p>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   CORE: pure data functions (no DOM). Tested separately in Node.
+   ===================================================================== */
+/* CORE:BEGIN */
+const Core = (() => {
+  const APP_VERSION = '1.0';
+  const APP_RELEASED = '2026-12-01';
+  const KEY_FORMAT = 'chs-student-data-anonymizer-key';
+  const KEY_FORMAT_VERSION = 1;
+
+  // Standard column names used in every output (machine-readable contract).
+  const COL = {
+    anon: 'AnonymousID',
+    real: 'RealStudentID',
+    last: 'LastName',
+    first: 'FirstName',
+    status: 'DecodeStatus',
+  };
+  const STATUS = {
+    matched: 'Matched',
+    noMatch: 'No match in key',
+    invalid: 'Invalid ID (likely altered)',
+    missing: 'Missing AnonymousID',
+  };
+
+  class UserError extends Error {}
+
+  /* ---------- Text decoding ---------- */
+
+  function decodeBytes(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { return new TextDecoder('windows-1252').decode(buf); } // older Excel "CSV" saves
+  }
+
+  /* ---------- CSV parsing (RFC 4180) ---------- */
+
+  function sniffDelimiter(text) {
+    const end = text.search(/\r|\n/);
+    const line = end === -1 ? text : text.slice(0, end);
+    const count = (ch) => line.split(ch).length - 1;
+    const commas = count(','), tabs = count('\t'), semis = count(';');
+    if (tabs > commas && tabs >= semis) return '\t';
+    if (semis > commas && semis > tabs) return ';';
+    return ',';
+  }
+
+  // Handles quoted fields, "" escapes, delimiters and line breaks inside quotes,
+  // CRLF/LF/CR line endings and a UTF-8 byte-order mark.
+  function parseCSV(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const delim = sniffDelimiter(text);
+    const rows = [];
+    let row = [], field = '', inQuotes = false, quoteStartRow = 0, i = 0;
+    const n = text.length;
+    while (i < n) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        const next = text.indexOf('"', i);
+        if (next === -1) { field += text.slice(i); i = n; break; }
+        field += text.slice(i, next); i = next; continue;
+      }
+      if (c === '"' && field === '') { inQuotes = true; quoteStartRow = rows.length + 1; i++; continue; }
+      if (c === delim) { row.push(field); field = ''; i++; continue; }
+      if (c === '\r' || c === '\n') {
+        row.push(field); field = ''; rows.push(row); row = [];
+        i += (c === '\r' && text[i + 1] === '\n') ? 2 : 1;
+        continue;
+      }
+      field += c; i++;
+    }
+    if (inQuotes) {
+      throw new UserError(`This file looks malformed: a quoted value starting on line ${quoteStartRow} is never closed.`);
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(r => r.some(v => v.trim() !== ''));
+  }
+
+  // Turn CSV text into { name, headers, rows, notes }. Every row has exactly headers.length cells.
+  function tableFromText(text, name) {
+    const rows = parseCSV(text);
+    if (!rows.length) throw new UserError(`“${name}” is empty.`);
+    if (rows.length === 1) throw new UserError(`“${name}” has a header row but no data rows.`);
+    const notes = [];
+    const headerRow = rows[0];
+    let width = headerRow.length;
+    let ragged = 0;
+    for (let r = 1; r < rows.length; r++) {
+      if (rows[r].length !== headerRow.length) ragged++;
+      if (rows[r].length > width) width = rows[r].length;
+    }
+    const headers = [];
+    const seen = new Map();
+    let renamed = 0;
+    for (let c = 0; c < width; c++) {
+      let h = (headerRow[c] || '').trim() || `Column ${c + 1}`;
+      const k = h.toLowerCase();
+      if (seen.has(k)) {
+        let n = seen.get(k) + 1;
+        while (seen.has(`${k} (${n})`)) n++;
+        seen.set(k, n);
+        h = `${h} (${n})`;
+        renamed++;
+      }
+      seen.set(h.toLowerCase(), seen.get(h.toLowerCase()) || 1);
+      headers.push(h);
+    }
+    const data = rows.slice(1).map(r => { const out = r.slice(); while (out.length < width) out.push(''); return out; });
+    if (renamed) notes.push(`${renamed} duplicate column ${renamed === 1 ? 'name was' : 'names were'} renamed with a number, e.g. “${headers.find(h => / \(\d+\)$/.test(h))}”.`);
+    if (ragged) notes.push(`${ragged} ${ragged === 1 ? 'row has' : 'rows have'} a different number of fields than the header row. Missing fields were left blank; check the preview.`);
+    return { name, headers, rows: data, notes };
+  }
+
+  /* ---------- CSV writing ---------- */
+
+  function csvField(v) {
+    v = v === null || v === undefined ? '' : String(v);
+    return /[",\r\n]|^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  // UTF-8 with BOM so Excel shows accented names (José, Núñez) correctly; standard CSV otherwise.
+  function toCSV(headers, rows) {
+    const lines = [headers.map(csvField).join(',')];
+    for (const r of rows) lines.push(r.map(csvField).join(','));
+    return '﻿' + lines.join('\r\n') + '\r\n';
+  }
+
+  // Spreadsheet formula injection guard for untrusted text (AI output) opened in Excel/Sheets.
+  // Plain numbers like -3 or +2.5 are left alone so data is not corrupted.
+  function neutralizeFormula(v) {
+    if (typeof v !== 'string' || v === '') return { value: v, changed: false };
+    const first = v[0];
+    if ('=@\t\r'.includes(first) || ((first === '+' || first === '-') && !/^[+-]\d[\d,]*(\.\d+)?%?$/.test(v.trim()))) {
+      return { value: "'" + v, changed: true };
+    }
+    return { value: v, changed: false };
+  }
+
+  /* ---------- AnonymousID: 5 random digits + Damm check digit ---------- */
+
+  const DAMM = [
+    [0, 3, 1, 7, 5, 9, 8, 6, 4, 2],
+    [7, 0, 9, 2, 1, 5, 4, 8, 6, 3],
+    [4, 2, 0, 6, 8, 7, 1, 3, 5, 9],
+    [1, 7, 5, 0, 9, 8, 3, 4, 2, 6],
+    [6, 1, 2, 3, 0, 4, 5, 9, 7, 8],
+    [3, 6, 7, 4, 2, 0, 9, 5, 8, 1],
+    [5, 8, 6, 9, 7, 2, 0, 1, 3, 4],
+    [8, 9, 4, 5, 3, 6, 2, 0, 1, 7],
+    [9, 4, 3, 8, 6, 1, 7, 2, 0, 5],
+    [2, 5, 8, 1, 4, 3, 6, 7, 9, 0],
+  ];
+  function dammCheckDigit(digits) {
+    let interim = 0;
+    for (const ch of digits) interim = DAMM[interim][ch.charCodeAt(0) - 48];
+    return interim;
+  }
+  const RANDOM_DIGITS = 5;
+  const ID_SPACE = 10 ** RANDOM_DIGITS;          // 100,000 possible IDs
+  const MAX_KEY_SIZE = Math.floor(ID_SPACE / 2); // stop well before the space gets crowded
+
+  function randomInt(maxExclusive) {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive; // reject to avoid bias
+    let x;
+    do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+    return x % maxExclusive;
+  }
+  function makeAnonId() {
+    const body = String(randomInt(ID_SPACE)).padStart(RANDOM_DIGITS, '0');
+    return `S-${body}${dammCheckDigit(body)}`;
+  }
+
+  // Accepts what an AI tool might return: "S-482719", "s482719", " S 482719 ".
+  // Returns { kind: 'ok'|'invalid'|'missing', id }.
+  function parseAnonId(raw) {
+    const s = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!s) return { kind: 'missing', id: '' };
+    const compact = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const m = /^S(\d{6})$/.exec(compact);
+    if (!m || dammCheckDigit(m[1]) !== 0) return { kind: 'invalid', id: s };
+    return { kind: 'ok', id: 'S-' + m[1] };
+  }
+  const looksLikeAnonId = (v) => /^S\W?\d{6}$/i.test(String(v).trim());
+
+  /* ---------- Key store ---------- */
+
+  const normId = (v) => String(v === null || v === undefined ? '' : v).trim();
+  // "0041872" and "41872" are the same numeric ID when a spreadsheet dropped the zeros.
+  const stripZeros = (s) => /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, '') : null;
+
+  class KeyStore {
+    constructor() {
+      this.students = [];      // { AnonymousID, RealStudentID, LastName, FirstName }
+      this.byAnon = new Map();
+      this.byReal = new Map();
+      this.byZeros = new Map(); // stripped id -> entry, or null when two IDs collide
+      this.created = null;
+    }
+    get size() { return this.students.length; }
+    add(entry) {
+      this.students.push(entry);
+      this.byAnon.set(entry.AnonymousID, entry);
+      this.byReal.set(entry.RealStudentID, entry);
+      const z = stripZeros(entry.RealStudentID);
+      if (z !== null) this.byZeros.set(z, this.byZeros.has(z) && this.byZeros.get(z) !== entry ? null : entry);
+      return entry;
+    }
+    clone() {
+      const k = new KeyStore();
+      k.created = this.created;
+      for (const s of this.students) k.add({ ...s });
+      return k;
+    }
+    // Exact match first; fall back to ignoring leading zeros when that is unambiguous.
+    findByReal(realId) {
+      if (this.byReal.has(realId)) return { entry: this.byReal.get(realId), viaZeros: false };
+      const z = stripZeros(realId);
+      if (z !== null && this.byZeros.get(z)) return { entry: this.byZeros.get(z), viaZeros: true };
+      return null;
+    }
+    newAnonId() {
+      if (this.size >= MAX_KEY_SIZE) {
+        throw new UserError(`This key already holds ${MAX_KEY_SIZE.toLocaleString('en-US')} students, the most it supports. Start a new key.`);
+      }
+      for (let attempt = 0; attempt < 10000; attempt++) {
+        const id = makeAnonId();
+        if (!this.byAnon.has(id)) return id; // collision check against every existing ID
+      }
+      throw new UserError('Could not generate a unique AnonymousID. Start a new key.');
+    }
+    toJSON(now) {
+      const header = {
+        format: KEY_FORMAT,
+        formatVersion: KEY_FORMAT_VERSION,
+        warning: 'CONFIDENTIAL: links AnonymousIDs to real students. Do not upload or share.',
+        createdBy: `Student Data Anonymizer v${APP_VERSION}`,
+        created: this.created || now,
+        updated: now,
+        idFormat: 'S- + 5 random digits + Damm check digit',
+        studentCount: this.size,
+        students: '__STUDENTS__',
+      };
+      const list = this.students.map(s => '    ' + JSON.stringify({
+        AnonymousID: s.AnonymousID, RealStudentID: s.RealStudentID, LastName: s.LastName || '', FirstName: s.FirstName || '',
+      }));
+      return JSON.stringify(header, null, 2)
+        .replace('"__STUDENTS__"', list.length ? '[\n' + list.join(',\n') + '\n  ]' : '[]') + '\n';
+    }
+  }
+
+  // Parse and validate a key file. Throws UserError on anything that could decode the wrong student.
+  function keyFromJSON(text, name) {
+    const trimmed = text.replace(/^﻿/, '').trim();
+    if (!trimmed.startsWith('{')) {
+      throw new UserError(`“${name}” isn't a key file. Keys are .json files made by this app (KEY_DO_NOT_SHARE_….json).`);
+    }
+    let data;
+    try { data = JSON.parse(trimmed); }
+    catch { throw new UserError(`“${name}” is damaged: it isn't valid JSON. Use an untouched copy of the key.`); }
+    if (!data || data.format !== KEY_FORMAT || !Array.isArray(data.students)) {
+      throw new UserError(`“${name}” isn't a key made by the Student Data Anonymizer.`);
+    }
+    if (data.formatVersion > KEY_FORMAT_VERSION) {
+      throw new UserError(`“${name}” was made by a newer version of this app. Use the newer app to open it.`);
+    }
+    const key = new KeyStore();
+    key.created = typeof data.created === 'string' ? data.created : null;
+    const notes = [], problems = [];
+    let duplicates = 0, numericIds = 0;
+    data.students.forEach((s, i) => {
+      const where = `entry ${i + 1}`;
+      if (!s || typeof s !== 'object') { problems.push(`${where} is not a student record.`); return; }
+      const p = parseAnonId(s.AnonymousID);
+      if (p.kind !== 'ok') { problems.push(`${where}: “${s.AnonymousID ?? ''}” is not a valid AnonymousID.`); return; }
+      if (typeof s.RealStudentID === 'number') numericIds++;
+      const real = normId(s.RealStudentID);
+      if (!real) { problems.push(`${where} (${p.id}) has no RealStudentID.`); return; }
+      const entry = { AnonymousID: p.id, RealStudentID: real, LastName: normId(s.LastName), FirstName: normId(s.FirstName) };
+      const sameAnon = key.byAnon.get(p.id);
+      const sameReal = key.byReal.get(real);
+      if (sameAnon && sameAnon.RealStudentID === real) { duplicates++; return; }
+      if (sameAnon) { problems.push(`${p.id} is assigned to two different students (${sameAnon.RealStudentID} and ${real}).`); return; }
+      if (sameReal) { problems.push(`Student ${real} has two different AnonymousIDs (${sameReal.AnonymousID} and ${p.id}).`); return; }
+      key.add(entry);
+    });
+    if (problems.length) {
+      const shown = problems.slice(0, 5).map(p => '• ' + p).join('\n');
+      const more = problems.length > 5 ? `\n…and ${problems.length - 5} more.` : '';
+      throw new UserError(`“${name}” can't be used because it has conflicting or invalid entries. Using it could match results to the wrong student.\n${shown}${more}`);
+    }
+    if (duplicates) notes.push(`${duplicates} exact duplicate ${duplicates === 1 ? 'entry was' : 'entries were'} found and merged.`);
+    if (numericIds) notes.push(`${numericIds} student ${numericIds === 1 ? 'ID was' : 'IDs were'} stored as numbers instead of text, so leading zeros may already be lost.`);
+    return { key, notes, name };
+  }
+
+  /* ---------- Column helpers ---------- */
+
+  function idColumnScore(h) {
+    if (/anonymous|fake|anon/i.test(h)) return 0;
+    if (/student\s*_?\s*(id|#|no\.?|num(ber)?)\b|studentid/i.test(h)) return 100;
+    if (/perm(anent)?\s*_?\s*id|^perm$/i.test(h)) return 90;
+    if (/^id$/i.test(h)) return 80;
+    if (/\bid\b|ID/.test(h)) return 50;
+    if (/id/i.test(h)) return 10;
+    return 0;
+  }
+  function suggestIdColumn(headers) {
+    let best = 0, bestScore = -1;
+    headers.forEach((h, i) => { const s = idColumnScore(h); if (s > bestScore) { bestScore = s; best = i; } });
+    return best;
+  }
+
+  // Header patterns that suggest identifying or sensitive data. Advisory only.
+  const FLAGS = [
+    ['name', /(first|last|middle|full|student|preferred|legal|nick|given|family|sur)\s*_?\s*name|^name$|^(fn|ln|first|last|middle)$/i],
+    ['birthdate', /birth|\bdob\b|b-?day/i],
+    ['email', /e-?mail/i],
+    ['phone', /phone|\bcell\b|mobile|\btel\b/i],
+    ['address', /address|street|\baddr\b|\bcity\b|\bzip\b|postal|residence|\bapt\b/i],
+    ['parent/guardian', /parent|guardian|mother|father|emergency|contact/i],
+    ['another ID', /\bssid\b|state\s*(student)?\s*id|perm(anent)?\s*id|student\s*_?\s*(id|#|number|num)|\bid\b|ID|user\s*name|login|\bpin\b|locker|lunch\s*(id|#|number)/],
+    ['medical', /medical|health|diagnos|medication|allerg|\biep\b|\b504\b|disab|nurse|immuniz/i],
+    ['free text', /note|comment|remark|narrative|description|reason|explanation/i],
+    ['demographic', /ethnic|race|gender|\bsex\b|language|birth\s*(place|country)|citizen|homeless|foster|lunch\s*status|free\/?reduced|\bfrl\b|\bsed\b/i],
+    ['photo', /photo|picture|image/i],
+  ];
+  function flagFor(header) {
+    for (const [label, re] of FLAGS) if (re.test(header)) return label;
+    return null;
+  }
+  function suggestNameColumns(headers) {
+    const find = (re) => headers.findIndex(h => re.test(h));
+    let last = find(/last\s*_?\s*name|surname|family\s*_?\s*name|^last$|^ln$/i);
+    const first = find(/first\s*_?\s*name|given\s*_?\s*name|^first$|^fn$/i);
+    if (last < 0) last = find(/student\s*_?\s*name|full\s*_?\s*name|^name$/i);
+    return { last, first };
+  }
+  function samples(table, col, n = 3) {
+    const out = [], seen = new Set();
+    for (const r of table.rows) {
+      const v = r[col].trim();
+      if (v && !seen.has(v)) { seen.add(v); out.push(v); if (out.length >= n) break; }
+    }
+    return out;
+  }
+  const normHeader = (h) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  /* ---------- Encode ---------- */
+
+  // opts: { idCol, shareCols:number[], lastCol, firstCol (-1 = none), sort:boolean, key:KeyStore|null }
+  function encode(table, opts) {
+    const { idCol, lastCol = -1, firstCol = -1, sort = true } = opts;
+    if (table.headers.some(h => normHeader(h) === normHeader(COL.anon))) {
+      throw new UserError(`This file already has an “${COL.anon}” column, so it may already be pseudonymized. Use the original export instead.`);
+    }
+    const shareCols = [...new Set(opts.shareCols)].filter(c => c !== idCol).sort((a, b) => a - b);
+    if (!shareCols.length) throw new UserError('Choose at least one column to include in the shared file.');
+
+    const key = opts.key ? opts.key.clone() : new KeyStore();
+    const priorAnon = new Set(key.byAnon.keys());
+    const students = new Set();
+    const reused = new Set(), created = [], zeroMatched = new Set();
+    let namesFilled = 0, namesUpdated = 0;
+    const excludedRows = [];
+    const out = [];
+
+    table.rows.forEach((r, i) => {
+      const real = normId(r[idCol]);
+      if (!real) { excludedRows.push(i + 2); return; } // +2: header row + 1-based line numbers
+      const last = lastCol >= 0 ? normId(r[lastCol]) : '';
+      const first = firstCol >= 0 ? normId(r[firstCol]) : '';
+      let hit = key.findByReal(real);
+      let entry;
+      if (hit) {
+        entry = hit.entry;
+        if (hit.viaZeros) zeroMatched.add(real);
+        if (priorAnon.has(entry.AnonymousID)) reused.add(entry.AnonymousID);
+        // Keep names in the key current. Blank values in this export never erase stored names.
+        if ((last && last !== entry.LastName) || (first && first !== entry.FirstName)) {
+          const wasBlank = !entry.LastName && !entry.FirstName;
+          if (last) entry.LastName = last;
+          if (first) entry.FirstName = first;
+          if (priorAnon.has(entry.AnonymousID)) wasBlank ? namesFilled++ : namesUpdated++;
+        }
+      } else {
+        entry = key.add({ AnonymousID: key.newAnonId(), RealStudentID: real, LastName: last, FirstName: first });
+        created.push(entry);
+      }
+      students.add(entry.AnonymousID);
+      out.push([entry.AnonymousID, ...shareCols.map(c => r[c])]);
+    });
+
+    if (!out.length) throw new UserError('Every row has a blank student ID, so there is nothing to encode. Check the student ID column.');
+    if (sort) out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); // stable: rows keep order within a student
+
+    // Leak check: shared columns that still contain real IDs, names or email addresses.
+    const realIds = new Set(), nameSet = new Set();
+    for (const s of key.students) {
+      if (s.RealStudentID.length >= 4) { realIds.add(s.RealStudentID); const z = stripZeros(s.RealStudentID); if (z) realIds.add(z); }
+      for (const nm of [s.LastName, s.FirstName]) if (nm && nm.length >= 3) nameSet.add(nm.toLowerCase());
+    }
+    const warnings = [];
+    for (const c of shareCols) {
+      let ids = 0, emails = 0, names = 0;
+      for (const r of table.rows) {
+        const v = r[c].trim();
+        if (!v) continue;
+        if (realIds.has(v) || (stripZeros(v) && realIds.has(stripZeros(v)))) ids++;
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) emails++;
+        if (nameSet.has(v.toLowerCase())) names++;
+      }
+      const h = table.headers[c];
+      if (ids) warnings.push(`“${h}” contains ${ids} value${ids === 1 ? '' : 's'} matching real student IDs.`);
+      if (emails) warnings.push(`“${h}” contains ${emails} email address${emails === 1 ? '' : 'es'}.`);
+      if (names) warnings.push(`“${h}” contains ${names} value${names === 1 ? '' : 's'} matching student names.`);
+    }
+
+    const removedCols = table.headers.map((h, i) => i).filter(i => i !== idCol && !shareCols.includes(i));
+    return {
+      headers: [COL.anon, ...shareCols.map(c => table.headers[c])],
+      rows: out,
+      key,
+      keyChanged: created.length > 0 || namesFilled > 0 || namesUpdated > 0,
+      stats: {
+        sourceRows: table.rows.length,
+        exportedRows: out.length,
+        excludedRows,
+        uniqueStudents: students.size,
+        reused: reused.size,
+        created: created.map(e => e),
+        keyTotal: key.size,
+        priorKeySize: priorAnon.size,
+        zeroMatched: [...zeroMatched],
+        namesFilled, namesUpdated,
+        sharedCols: shareCols.map(c => table.headers[c]),
+        removedCols: removedCols.map(c => table.headers[c]),
+        idHeader: table.headers[idCol],
+      },
+      warnings,
+    };
+  }
+
+  /* ---------- Decode ---------- */
+
+  function detectAnonColumn(table) {
+    const exact = table.headers.findIndex(h => normHeader(h) === normHeader(COL.anon));
+    if (exact >= 0) return exact;
+    let best = -1, bestScore = 0;
+    table.headers.forEach((h, c) => {
+      let filled = 0, hits = 0;
+      const limit = Math.min(table.rows.length, 1000);
+      for (let r = 0; r < limit; r++) {
+        const v = table.rows[r][c].trim();
+        if (!v) continue;
+        filled++;
+        if (looksLikeAnonId(v)) hits++;
+      }
+      const score = filled ? hits / filled : 0;
+      if (score > bestScore) { bestScore = score; best = c; }
+    });
+    if (bestScore >= 0.5) return best;
+    return table.headers.findIndex(h => /anon|fake|pseudo/i.test(h));
+  }
+
+  function uniqueHeader(name, existing) {
+    const taken = new Set(existing.map(h => h.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    let n = 2;
+    while (taken.has(`${name}_decoded${n === 2 ? '' : n}`.toLowerCase())) n++;
+    return `${name}_decoded${n === 2 ? '' : n}`;
+  }
+
+  function decode(table, anonCol, key) {
+    const added = [];
+    for (const name of [COL.real, COL.last, COL.first]) added.push(uniqueHeader(name, [...table.headers, ...added]));
+    const statusHeader = uniqueHeader(COL.status, [...table.headers, ...added]);
+    const headers = [...table.headers.slice(0, anonCol + 1), ...added, ...table.headers.slice(anonCol + 1), statusHeader];
+
+    const counts = { matched: 0, noMatch: 0, invalid: 0, missing: 0 };
+    const noMatchIds = new Map(), invalidIds = new Map();
+    let neutralized = 0;
+    const rows = table.rows.map(r => {
+      const p = parseAnonId(r[anonCol]);
+      let status, entry = null;
+      if (p.kind === 'missing') { status = STATUS.missing; counts.missing++; }
+      else if (p.kind === 'invalid') { status = STATUS.invalid; counts.invalid++; invalidIds.set(p.id, (invalidIds.get(p.id) || 0) + 1); }
+      else if ((entry = key.byAnon.get(p.id))) { status = STATUS.matched; counts.matched++; }
+      else { status = STATUS.noMatch; counts.noMatch++; noMatchIds.set(p.id, (noMatchIds.get(p.id) || 0) + 1); }
+
+      const safe = r.map((v, c) => {
+        if (c === anonCol) return v;
+        const n = neutralizeFormula(v);
+        if (n.changed) neutralized++;
+        return n.value;
+      });
+      const ids = entry ? [entry.RealStudentID, entry.LastName || '', entry.FirstName || ''] : ['', '', ''];
+      return [...safe.slice(0, anonCol + 1), ...ids, ...safe.slice(anonCol + 1), status];
+    });
+    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, addedCols: added, statusHeader };
+  }
+
+  /* ---------- Lookup ---------- */
+
+  function lookup(key, query, limit = 8) {
+    const q = query.trim();
+    if (!q) return [];
+    const p = parseAnonId(q);
+    if (p.kind === 'ok' && key.byAnon.has(p.id)) return [key.byAnon.get(p.id)];
+    const byId = key.findByReal(q);
+    if (byId) return [byId.entry];
+    const needle = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const fold = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const out = [];
+    for (const s of key.students) {
+      const hay = `${fold(s.LastName)} ${fold(s.FirstName)} ${fold(s.FirstName)} ${fold(s.LastName)} ${s.AnonymousID.toLowerCase()} ${s.RealStudentID.toLowerCase()}`;
+      if (hay.includes(needle)) { out.push(s); if (out.length >= limit) break; }
+    }
+    return out;
+  }
+
+  /* ---------- Misc ---------- */
+
+  function timestamp(d = new Date()) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  }
+  function isoLocal(d = new Date()) {
+    const p = (n) => String(n).padStart(2, '0');
+    const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(Math.floor(a / 60))}:${p(a % 60)}`;
+  }
+
+  return {
+    APP_VERSION, APP_RELEASED, COL, STATUS, UserError,
+    decodeBytes, parseCSV, tableFromText, toCSV, neutralizeFormula,
+    dammCheckDigit, makeAnonId, parseAnonId, KeyStore, keyFromJSON,
+    suggestIdColumn, flagFor, suggestNameColumns, samples,
+    encode, detectAnonColumn, decode, lookup, timestamp, isoLocal,
+  };
+})();
+/* CORE:END */
+
+/* =====================================================================
+   DEMO DATA: fictional students only.
+   ===================================================================== */
+const DEMO_CSV = `Student ID,Last Name,First Name,Birthdate,Grade,Gender,Period,Course Title,Teacher,Mark,Absences,Tardies,Parent Email,Counselor Notes
+0041872,García,Ana,2009-03-14,11,F,1,Web Page Design,Ridley,B+,2,1,agarcia.family@example.org,
+0041872,García,Ana,2009-03-14,11,F,3,English 11,Moreno,C,2,0,agarcia.family@example.org,
+0041872,García,Ana,2009-03-14,11,F,5,US History,Tran,B,1,3,agarcia.family@example.org,
+0038215,O'Neil,Marcus,2008-11-02,12,M,1,Web Page Design,Ridley,F,9,6,oneil.home@example.org,"Missed 3 days for ""family trip"", follow up"
+0038215,O'Neil,Marcus,2008-11-02,12,M,2,Government,Tran,D,8,4,oneil.home@example.org,
+0038215,O'Neil,Marcus,2008-11-02,12,M,4,Statistics,Patel,F,9,5,oneil.home@example.org,
+0045520,Nguyen,Linh,2010-01-21,10,F,2,Intro to Computer Science,Ridley,A,0,0,nguyen.l@example.org,
+0045520,Nguyen,Linh,2010-01-21,10,F,4,Biology,Okafor,A-,0,1,nguyen.l@example.org,
+0045520,Nguyen,Linh,2010-01-21,10,F,6,Geometry,Patel,B+,1,0,nguyen.l@example.org,
+0040098,Smith-López,Diego,2009-06-30,11,M,1,Web Page Design,Ridley,C-,5,7,smithlopez@example.org,"Works evenings,
+often tired in 1st period"
+0040098,Smith-López,Diego,2009-06-30,11,M,3,English 11,Moreno,D+,6,8,smithlopez@example.org,
+0040098,Smith-López,Diego,2009-06-30,11,M,5,Chemistry,Okafor,F,6,9,smithlopez@example.org,
+0047731,Reyes,Isabella,2011-02-11,9,F,2,Intro to Computer Science,Ridley,B,3,2,reyes.fam@example.org,
+0047731,Reyes,Isabella,2011-02-11,9,F,4,English 9,Moreno,C+,3,1,reyes.fam@example.org,
+0047731,Reyes,Isabella,2011-02-11,9,F,6,Algebra 1,Patel,D,4,2,reyes.fam@example.org,
+0036642,Washington,Tyrell,2008-08-19,12,M,3,Web App Development,Ridley,A-,1,0,twash.parent@example.org,
+0036642,Washington,Tyrell,2008-08-19,12,M,5,Economics,Tran,B+,1,1,twash.parent@example.org,
+0044109,Petrosyan,Ani,2010-05-05,10,F,2,Intro to Computer Science,Ridley,C,7,3,petrosyan@example.org,Possible vision issue - sits close to board
+0044109,Petrosyan,Ani,2010-05-05,10,F,4,Biology,Okafor,F,7,2,petrosyan@example.org,
+0044109,Petrosyan,Ani,2010-05-05,10,F,6,Geometry,Patel,D-,8,4,petrosyan@example.org,
+0039950,Hernández,José Luis,2009-09-09,11,M,1,Web Page Design,Ridley,B,2,5,jl.hernandez@example.org,
+0039950,Hernández,José Luis,2009-09-09,11,M,3,English 11,Moreno,B-,2,6,jl.hernandez@example.org,
+0046003,Kaur,Simran,2010-12-01,10,F,2,Intro to Computer Science,Ridley,A,0,0,kaur.family@example.org,
+0046003,Kaur,Simran,2010-12-01,10,F,6,Geometry,Patel,A,0,0,kaur.family@example.org,
+0048812,Baker,Owen,2011-04-17,9,M,2,Intro to Computer Science,Ridley,F,12,10,obaker@example.org,"New student, transferred in Oct."
+0048812,Baker,Owen,2011-04-17,9,M,4,English 9,Moreno,F,12,9,obaker@example.org,
+0048812,Baker,Owen,2011-04-17,9,M,6,Algebra 1,Patel,D,11,8,obaker@example.org,
+`;
+
+function demoResultsCSV(key) {
+  // Simulated AI output built from the demo key, with one altered ID and one unknown ID.
+  const picks = key.students.slice(0, 6);
+  const reasons = [
+    ['High', 'Failing 2 courses; 9 absences', 'Refer to Tier II team'],
+    ['Low', 'On track', 'None'],
+    ['Medium', '+8 tardies since last report', 'Attendance contract'],
+    ['High', 'Failing Chemistry; rising tardies', 'Check-in/check-out'],
+    ['Medium', 'D in Algebra 1', 'Math tutoring referral'],
+    ['Low', 'Strong grades', 'None'],
+  ];
+  const rows = picks.map((s, i) => [i === 3 ? s.AnonymousID.toLowerCase().replace('-', '') : s.AnonymousID, ...reasons[i]]);
+  // Altered: change one digit of a real ID; the check digit catches it.
+  const altered = picks[0].AnonymousID.slice(0, 4) + ((+picks[0].AnonymousID[4] + 1) % 10) + picks[0].AnonymousID.slice(5);
+  rows.push([altered, 'Medium', 'Typo introduced by the AI', 'None']);
+  // Valid-looking ID that isn't in this key.
+  let unknown;
+  do { unknown = Core.makeAnonId(); } while (key.byAnon.has(unknown));
+  rows.push([unknown, 'High', 'ID from a different key', 'None']);
+  rows.push(['', 'Summary', '=HYPERLINK("http://example.com","click")', 'Formula-like text is neutralized']);
+  return Core.toCSV(['AnonymousID', 'RiskLevel', 'Reason', 'SuggestedAction'], rows);
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const $ = (sel) => document.querySelector(sel);
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : (many || one + 's')}`;
+
+// Builds DOM nodes. All data is inserted as text, never as HTML.
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+
+document.getElementById('app-version').textContent = Core.APP_VERSION;
+document.getElementById('app-date').textContent = Core.APP_RELEASED;
+
+/* ---------- Downloads (object URLs are released right after use) ---------- */
+const liveUrls = new Set();
+function download(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  liveUrls.add(url);
+  const a = el('a', { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { URL.revokeObjectURL(url); liveUrls.delete(url); }, 4000);
+}
+
+/* ---------- Tables ---------- */
+function renderTable(table, headers, rows, classFor, cellClass) {
+  table.replaceChildren(
+    el('thead', null, el('tr', null, headers.map((h, i) => el('th', { class: classFor ? classFor(i) : null, title: h, text: h })))),
+    el('tbody', null, rows.map(r => el('tr', null, r.map((v, i) => {
+      const cls = [classFor ? classFor(i) : '', cellClass ? cellClass(v, i) : ''].filter(Boolean).join(' ');
+      return el('td', { class: cls || null, title: v && v.length > 28 ? v : null, text: v });
+    }))))
+  );
+}
+
+/* ---------- Messages ---------- */
+function stat(value, label, warn) {
+  return el('div', { class: 'stat' + (warn ? ' warn' : '') }, el('b', { text: typeof value === 'number' ? fmt(value) : value }), el('span', { text: label }));
+}
+function note(kind, title, items) {
+  return el('div', { class: 'note ' + kind }, el('b', { text: title }),
+    items && items.length ? el('ul', null, items.map(t => el('li', null, t))) : null);
+}
+function showError(box, err) {
+  if (!(err instanceof Core.UserError)) console.error(err);
+  box.textContent = err && err.message ? err.message : String(err);
+  box.hidden = false;
+}
+
+/* ---------- Drop zones ---------- */
+function fileIcon(label) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 34 40'); svg.setAttribute('class', 'ico'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<path d="M2 2h20l10 10v26H2z" fill="#fff" stroke="#E8641B" stroke-width="2"/><path d="M22 2v10h10" fill="none" stroke="#E8641B" stroke-width="2"/>';
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', '17'); t.setAttribute('y', '30'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', label.length > 3 ? '8' : '9');
+  t.setAttribute('font-weight', '700'); t.setAttribute('fill', '#A9440B'); t.setAttribute('font-family', 'system-ui,Arial');
+  t.textContent = label;
+  svg.append(t);
+  return svg;
+}
+
+function setupDrop(id, { onLoad, onClear, errorBox }) {
+  const zone = document.getElementById(id);
+  const input = zone.querySelector('input');
+  const original = Array.from(zone.childNodes).filter(n => n !== input);
+  const isLoaded = () => zone.classList.contains('loaded');
+
+  async function handle(file) {
+    if (!file) return;
+    errorBox.hidden = true;
+    try {
+      const text = Core.decodeBytes(await file.arrayBuffer());
+      showLoaded(file.name, await onLoad(text, file.name));
+    } catch (err) {
+      showError(errorBox, err);
+      reset(true);
+    }
+    input.value = '';
+  }
+  function showLoaded(name, subtitle) {
+    zone.classList.add('loaded');
+    zone.replaceChildren(input, el('div', { class: 'file-info' },
+      fileIcon(name.toLowerCase().endsWith('.json') ? 'KEY' : 'CSV'),
+      el('div', { class: 'meta' }, el('div', { class: 'fname', text: name }), el('div', { class: 'fsub', text: subtitle || '' })),
+      el('button', { class: 'link-btn', type: 'button', text: 'Remove', onclick: (ev) => { ev.stopPropagation(); reset(true); } })));
+  }
+  function reset(callClear) {
+    zone.classList.remove('loaded');
+    zone.replaceChildren(input, ...original);
+    if (callClear) onClear();
+  }
+  zone.addEventListener('click', () => { if (!isLoaded()) input.click(); });
+  zone.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !isLoaded()) { e.preventDefault(); input.click(); } });
+  input.addEventListener('change', () => handle(input.files[0]));
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); handle(e.dataTransfer.files[0]); });
+
+  return {
+    reset: () => reset(false),
+    // Load text directly (used by demo mode).
+    async loadText(text, name) {
+      errorBox.hidden = true;
+      try { showLoaded(name, await onLoad(text, name)); }
+      catch (err) { showError(errorBox, err); reset(true); }
+    },
+  };
+}
+// Don't let the browser open a file dropped outside a drop zone.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+/* ---------- Tabs ---------- */
+function showTab(which) {
+  for (const t of ['encode', 'decode']) {
+    $('#tab-' + t).setAttribute('aria-selected', String(t === which));
+    $('#panel-' + t).hidden = t !== which;
+  }
+}
+$('#tab-encode').addEventListener('click', () => showTab('encode'));
+$('#tab-decode').addEventListener('click', () => showTab('decode'));
+
+function loadSummary(t) {
+  return `${plural(t.rows.length, 'row')} · ${plural(t.headers.length, 'column')}` + (t.notes.length ? ' · ⚠ ' + t.notes.join(' ') : '');
+}
+
+/* =============================== ENCODE =============================== */
+
+const E = { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null };
+const encErr = $('#enc-err');
+
+const encSrcDrop = setupDrop('drop-enc-src', {
+  errorBox: encErr,
+  onLoad: (text, name) => {
+    const t = Core.tableFromText(text, name);
+    if (t.headers.some(h => h.toLowerCase().replace(/[^a-z0-9]/g, '') === 'anonymousid')) {
+      throw new Core.UserError(`“${name}” already has an AnonymousID column, so it looks already pseudonymized. Load the original export instead.`);
+    }
+    E.table = t;
+    E.idCol = Core.suggestIdColumn(t.headers);
+    const names = Core.suggestNameColumns(t.headers);
+    E.lastCol = names.last === E.idCol ? -1 : names.last;
+    E.firstCol = names.first === E.idCol ? -1 : names.first;
+    E.share = new Set(); // privacy-first: nothing is shared until ticked
+    renderEncodeConfig();
+    return loadSummary(t);
+  },
+  onClear: () => { E.table = null; $('#enc-demo-banner').hidden = true; renderEncodeConfig(); },
+});
+
+const encKeyDrop = setupDrop('drop-enc-key', {
+  errorBox: encErr,
+  onLoad: (text, name) => {
+    E.key = Core.keyFromJSON(text, name);
+    clearEncodeResult();
+    return `${plural(E.key.key.size, 'student')} in key` + (E.key.notes.length ? ' · ⚠ ' + E.key.notes.join(' ') : '');
+  },
+  onClear: () => { E.key = null; clearEncodeResult(); },
+});
+
+function clearEncodeResult() { E.result = null; $('#enc-results').hidden = true; updateEncodeButton(); }
+
+function columnOptions(table, { includeNone } = {}) {
+  const opts = includeNone ? [el('option', { value: -1, text: '(none)' })] : [];
+  table.headers.forEach((h, i) => {
+    const s = Core.samples(table, i, 2);
+    opts.push(el('option', { value: i, text: h + (s.length ? `   e.g. ${s.join(', ')}` : '') }));
+  });
+  return opts;
+}
+
+function renderEncodeConfig() {
+  clearEncodeResult();
+  const t = E.table;
+  $('#enc-config').hidden = !t;
+  if (!t) return;
+  $('#enc-id').replaceChildren(...columnOptions(t));
+  $('#enc-id').value = String(E.idCol);
+  $('#enc-last').replaceChildren(...columnOptions(t, { includeNone: true }));
+  $('#enc-last').value = String(E.lastCol);
+  $('#enc-first').replaceChildren(...columnOptions(t, { includeNone: true }));
+  $('#enc-first').value = String(E.firstCol);
+  renderShareList();
+  renderEncodePreview();
+}
+
+function renderShareList() {
+  const t = E.table, grid = $('#enc-cols');
+  grid.replaceChildren();
+  t.headers.forEach((h, i) => {
+    if (i === E.idCol) return;
+    const flag = Core.flagFor(h);
+    const cb = el('input', { type: 'checkbox', 'aria-label': `Include ${h}` });
+    cb.checked = E.share.has(i);
+    const label = el('label', { class: 'chk' + (flag ? ' flagged' : '') + (cb.checked ? ' on' : '') }, cb,
+      el('span', { class: 'body' },
+        el('span', { class: 'cname', text: h }),
+        flag ? el('span', { class: 'flag', title: 'This column may identify a student', text: '⚠ ' + flag }) : null,
+        el('span', { class: 'csample', text: Core.samples(t, i).join(' · ') || '(empty)' })));
+    cb.addEventListener('change', () => {
+      cb.checked ? E.share.add(i) : E.share.delete(i);
+      label.classList.toggle('on', cb.checked);
+      clearEncodeResult();
+      renderEncodePreview();
+    });
+    grid.append(label);
+  });
+}
+
+function renderEncodePreview() {
+  const t = E.table;
+  renderTable($('#enc-preview'), t.headers, t.rows.slice(0, 6), (i) =>
+    i === E.idCol ? 'c-id mono' : E.share.has(i) ? 'c-add' : 'c-out');
+  const flaggedShared = [...E.share].filter(i => Core.flagFor(t.headers[i])).length;
+  $('#enc-count').textContent = `${plural(E.share.size, 'column')} included` + (flaggedShared ? ` · ${flaggedShared} flagged` : '');
+  updateEncodeButton();
+}
+
+function updateEncodeButton() {
+  const ok = E.table && E.share.size > 0;
+  $('#enc-run').disabled = !ok;
+  $('#enc-run-hint').textContent = E.table && !E.share.size ? 'Tick at least one column to include.' : '';
+}
+
+$('#enc-id').addEventListener('change', (e) => {
+  E.idCol = Number(e.target.value);
+  E.share.delete(E.idCol);
+  if (E.lastCol === E.idCol) { E.lastCol = -1; $('#enc-last').value = '-1'; }
+  if (E.firstCol === E.idCol) { E.firstCol = -1; $('#enc-first').value = '-1'; }
+  clearEncodeResult(); renderShareList(); renderEncodePreview();
+});
+$('#enc-last').addEventListener('change', (e) => { E.lastCol = Number(e.target.value); clearEncodeResult(); });
+$('#enc-first').addEventListener('change', (e) => { E.firstCol = Number(e.target.value); clearEncodeResult(); });
+$('#enc-sel-safe').addEventListener('click', () => {
+  E.share = new Set(E.table.headers.map((h, i) => i).filter(i => i !== E.idCol && !Core.flagFor(E.table.headers[i])));
+  clearEncodeResult(); renderShareList(); renderEncodePreview();
+});
+$('#enc-sel-none').addEventListener('click', () => { E.share.clear(); clearEncodeResult(); renderShareList(); renderEncodePreview(); });
+$('#enc-sort').addEventListener('change', clearEncodeResult);
+
+function runEncode() {
+  encErr.hidden = true;
+  const t = E.table;
+  const res = Core.encode(t, {
+    idCol: E.idCol, shareCols: [...E.share], lastCol: E.lastCol, firstCol: E.firstCol,
+    sort: $('#enc-sort').checked, key: E.key ? E.key.key : null,
+  });
+  const ts = Core.timestamp(), now = Core.isoLocal();
+  E.result = {
+    dataName: `pseudonymized_${ts}.csv`,
+    keyName: `KEY_DO_NOT_SHARE_${ts}.json`,
+    dataCSV: Core.toCSV(res.headers, res.rows),
+    keyJSON: res.key.toJSON(now),
+  };
+  E.lastKey = res.key;
+  const s = res.stats;
+
+  // ---- Stats
+  const stats = [
+    stat(s.exportedRows, 'rows exported'),
+    stat(s.uniqueStudents, 'unique students'),
+    stat(s.sharedCols.length, 'columns shared'),
+    stat(s.removedCols.length, 'columns left out'),
+  ];
+  if (E.key) {
+    stats.push(stat(s.reused, 'existing IDs reused'));
+    stats.push(stat(s.created.length, 'new IDs added', s.created.length > 0));
+  }
+  stats.push(stat(s.keyTotal, 'students in key'));
+  if (s.excludedRows.length) stats.push(stat(s.excludedRows.length, 'rows excluded', true));
+  $('#enc-stats').replaceChildren(...stats);
+
+  // ---- Notes
+  const notes = [];
+  notes.push(el('div', { class: 'note info' }, el('b', { text: 'Summary' }), el('dl', { class: 'facts' },
+    el('dt', { text: 'Source file' }), el('dd', { text: `${t.name} (${plural(s.sourceRows, 'row')})` }),
+    el('dt', { text: 'Replaced' }), el('dd', { text: `${s.idHeader} → AnonymousID` }),
+    el('dt', { text: 'Shared' }), el('dd', { text: s.sharedCols.join(', ') }),
+    el('dt', { text: 'Left out' }), el('dd', { text: s.removedCols.join(', ') || '(none)' }),
+    el('dt', { text: 'Names in key' }), el('dd', { text: [E.lastCol >= 0 ? t.headers[E.lastCol] : null, E.firstCol >= 0 ? t.headers[E.firstCol] : null].filter(Boolean).join(' + ') || 'none, so decoded results will show IDs only' }),
+    el('dt', { text: 'Row order' }), el('dd', { text: $('#enc-sort').checked ? 'sorted by AnonymousID' : 'original order' }),
+    el('dt', { text: 'Rows' }), el('dd', { text: `${fmt(s.sourceRows)} in source = ${fmt(s.exportedRows)} exported + ${fmt(s.excludedRows.length)} excluded` }))));
+
+  if (res.warnings.length) notes.push(note('warn', 'Check before sharing: some included columns look identifying.', [...res.warnings, 'Untick them in step 2 and encode again if they shouldn’t be shared.']));
+  if (s.excludedRows.length) {
+    const lines = s.excludedRows.slice(0, 15).join(', ') + (s.excludedRows.length > 15 ? ', …' : '');
+    notes.push(note('warn', `${plural(s.excludedRows.length, 'row')} had no student ID and ${s.excludedRows.length === 1 ? 'was' : 'were'} left out of the export.`, [`Line ${lines} of “${t.name}”.`]));
+  }
+  if (t.notes.length) notes.push(note('warn', 'About the source file', t.notes));
+  if (E.key) {
+    const items = [];
+    if (s.zeroMatched.length) items.push(`${plural(s.zeroMatched.length, 'ID')} matched the key only after ignoring leading zeros (e.g. ${s.zeroMatched[0]}). The export probably passed through Excel.`);
+    if (s.namesFilled) items.push(`Names were added for ${plural(s.namesFilled, 'student')} who had none in the key.`);
+    if (s.namesUpdated) items.push(`Names were updated for ${plural(s.namesUpdated, 'student')} whose name differs in this export.`);
+    items.push(...E.key.notes);
+    if (s.created.length) {
+      notes.push(note('warn', `${plural(s.created.length, 'student')} ${s.created.length === 1 ? 'was' : 'were'} not in “${E.key.name}” and got new AnonymousIDs.`, ['They were added to the key. Download the updated key below and use it from now on.', ...items]));
+      const tbl = el('table');
+      renderTable(tbl, ['AnonymousID', 'Student ID', 'Last name', 'First name'], s.created.map(e => [e.AnonymousID, e.RealStudentID, e.LastName, e.FirstName]), (i) => i < 2 ? 'mono' : null);
+      notes.push(el('details', null, el('summary', { text: `Show the ${plural(s.created.length, 'new student')}` }), el('div', { class: 'table-wrap', style: 'margin-top:8px;max-height:220px' }, tbl)));
+    } else {
+      notes.push(note('good', 'Every student was already in the key, so no new AnonymousIDs were needed.', items));
+    }
+  }
+  $('#enc-notes').replaceChildren(...notes);
+
+  // ---- Preview + downloads
+  renderTable($('#enc-out-preview'), res.headers, res.rows.slice(0, 10), (i) => i === 0 ? 'c-id mono' : null);
+  $('#enc-out-count').textContent = `(first ${Math.min(10, res.rows.length)} of ${plural(res.rows.length, 'row')})`;
+  $('#fn-data').textContent = E.result.dataName;
+  $('#fn-key').textContent = E.result.keyName;
+
+  const dlKey = $('#dl-key');
+  if (E.key && !res.keyChanged) {
+    $('#key-title').textContent = 'Key file: unchanged';
+    $('#key-sub').textContent = `No new students or name changes. Keep using “${E.key.name}”; you don't need a new copy.`;
+    dlKey.textContent = 'Download a copy anyway';
+    dlKey.className = 'btn btn-outline';
+  } else if (E.key) {
+    $('#key-title').textContent = 'Key file: updated';
+    $('#key-sub').textContent = `${fmt(s.priorKeySize)} existing + ${fmt(s.created.length)} new = ${plural(s.keyTotal, 'student')}. Save this key, check that it loads here, then delete the old one. Older keys don't have the new students.`;
+    dlKey.textContent = 'Download updated key';
+    dlKey.className = 'btn btn-danger';
+  } else {
+    $('#key-title').textContent = 'Key file: new';
+    $('#key-sub').textContent = `${plural(s.keyTotal, 'student')}, with names if you chose name columns. You'll need this file to decode results.`;
+    dlKey.textContent = 'Download key';
+    dlKey.className = 'btn btn-danger';
+  }
+  $('#enc-results').hidden = false;
+  $('#enc-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('#enc-run').addEventListener('click', () => { try { runEncode(); } catch (err) { showError(encErr, err); } });
+$('#dl-data').addEventListener('click', () => E.result && download(E.result.dataName, E.result.dataCSV, 'text/csv;charset=utf-8'));
+$('#dl-key').addEventListener('click', () => E.result && download(E.result.keyName, E.result.keyJSON, 'application/json'));
+
+$('#enc-demo').addEventListener('click', async () => {
+  encKeyDrop.reset(); E.key = null;
+  await encSrcDrop.loadText(DEMO_CSV, 'demo_students.csv');
+  // Typical choices for the demo: share course and attendance data only.
+  E.share = new Set(['Grade', 'Period', 'Course Title', 'Teacher', 'Mark', 'Absences', 'Tardies'].map(h => E.table.headers.indexOf(h)).filter(i => i >= 0));
+  renderShareList(); renderEncodePreview();
+  $('#enc-demo-banner').hidden = false;
+  $('#enc-config').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+/* =============================== DECODE =============================== */
+
+const D = { table: null, key: null, anonCol: -1, result: null };
+const decErr = $('#dec-err');
+
+const decResDrop = setupDrop('drop-dec-res', {
+  errorBox: decErr,
+  onLoad: (text, name) => {
+    const t = Core.tableFromText(text, name);
+    D.table = t;
+    D.anonCol = Core.detectAnonColumn(t);
+    renderDecodeConfig();
+    return loadSummary(t);
+  },
+  onClear: () => { D.table = null; $('#dec-demo-banner').hidden = true; renderDecodeConfig(); },
+});
+
+const decKeyDrop = setupDrop('drop-dec-key', {
+  errorBox: decErr,
+  onLoad: (text, name) => {
+    D.key = Core.keyFromJSON(text, name);
+    renderDecodeConfig();
+    return `${plural(D.key.key.size, 'student')} in key` + (D.key.notes.length ? ' · ⚠ ' + D.key.notes.join(' ') : '');
+  },
+  onClear: () => { D.key = null; renderDecodeConfig(); },
+});
+
+function clearDecodeResult() { D.result = null; $('#dec-results').hidden = true; }
+
+function renderDecodeConfig() {
+  clearDecodeResult();
+  $('#dec-lookup-card').hidden = !D.key;
+  if (!D.key) { $('#dec-lookup').value = ''; $('#dec-lookup-out').replaceChildren(); }
+  $('#dec-config').hidden = !D.table;
+  if (D.table) {
+    const sel = $('#dec-anon');
+    sel.replaceChildren(el('option', { value: -1, text: '— choose the AnonymousID column —' }), ...columnOptions(D.table));
+    sel.value = String(D.anonCol);
+    $('#dec-anon-hint').textContent = D.anonCol >= 0 ? 'Found automatically. Change it if this is the wrong column.' : 'Couldn’t find it automatically. Please choose it.';
+    renderDecodePreview();
+  }
+  updateDecodeButton();
+}
+function renderDecodePreview() {
+  renderTable($('#dec-preview'), D.table.headers, D.table.rows.slice(0, 6), (i) => i === D.anonCol ? 'c-id mono' : null);
+}
+function updateDecodeButton() {
+  const missing = [];
+  if (!D.table) missing.push('load the results CSV');
+  if (!D.key) missing.push('load the key');
+  if (D.table && D.anonCol < 0) missing.push('choose the AnonymousID column');
+  $('#dec-run').disabled = missing.length > 0;
+  $('#dec-run-hint').textContent = missing.length ? 'To continue: ' + missing.join(', ') + '.' : '';
+}
+$('#dec-anon').addEventListener('change', (e) => { D.anonCol = Number(e.target.value); clearDecodeResult(); renderDecodePreview(); updateDecodeButton(); });
+
+$('#dec-lookup').addEventListener('input', (e) => {
+  const out = $('#dec-lookup-out');
+  const q = e.target.value;
+  if (!q.trim()) { out.replaceChildren(); return; }
+  const hits = Core.lookup(D.key.key, q);
+  if (!hits.length) {
+    const p = Core.parseAnonId(q);
+    const msg = p.kind === 'invalid' && /^\s*s/i.test(q) && q.replace(/\D/g, '').length === 6
+      ? 'That AnonymousID fails its check digit, so a digit was probably mistyped.'
+      : 'No match in this key.';
+    out.replaceChildren(el('p', { class: 'hint', text: msg }));
+    return;
+  }
+  const tbl = el('table');
+  renderTable(tbl, ['AnonymousID', 'RealStudentID', 'LastName', 'FirstName'], hits.map(s => [s.AnonymousID, s.RealStudentID, s.LastName, s.FirstName]), (i) => i < 2 ? 'mono' : null);
+  out.replaceChildren(el('div', { class: 'table-wrap' }, tbl));
+});
+
+function runDecode() {
+  decErr.hidden = true;
+  const t = D.table;
+  const res = Core.decode(t, D.anonCol, D.key.key);
+  D.result = { name: `decoded_${Core.timestamp()}.csv`, csv: Core.toCSV(res.headers, res.rows) };
+  const c = res.counts;
+  const problems = c.noMatch + c.invalid + c.missing;
+
+  $('#dec-stats').replaceChildren(
+    stat(t.rows.length, 'rows'),
+    stat(c.matched, 'matched'),
+    stat(c.noMatch, 'no match in key', c.noMatch > 0),
+    stat(c.invalid, 'invalid IDs', c.invalid > 0),
+    stat(c.missing, 'missing ID', c.missing > 0),
+  );
+
+  const notes = [];
+  if (!c.matched && (c.noMatch || c.invalid)) {
+    notes.push(note('warn', 'No rows matched this key. You may have loaded the wrong key.', [`Check that “${D.key.name}” is the key used to encode the data you sent to the AI tool.`]));
+  } else if (!problems) {
+    notes.push(note('good', 'Every row was matched to a student.'));
+  } else {
+    notes.push(note('info', `All ${plural(t.rows.length, 'row')} were kept. Rows that didn't decode are labeled in the ${res.statusHeader} column.`));
+  }
+  const list = (map) => [...map].slice(0, 20).map(([id, n]) => `${id}${n > 1 ? ` (${n} rows)` : ''}`).join(', ') + (map.size > 20 ? ', …' : '');
+  if (c.noMatch) notes.push(note('warn', `${plural(res.noMatchIds.size, 'AnonymousID')} ${res.noMatchIds.size === 1 ? 'is' : 'are'} valid but not in this key.`, [list(res.noMatchIds), 'They may come from a different key, or a newer key may have these students.']));
+  if (c.invalid) notes.push(note('warn', `${plural(res.invalidIds.size, 'value')} in the ID column ${res.invalidIds.size === 1 ? 'isn’t' : 'aren’t'} a valid AnonymousID.`, [list(res.invalidIds), 'The check digit doesn’t match, so the AI tool probably changed a digit. These rows were not matched to anyone.']));
+  if (c.missing) notes.push(note('warn', `${plural(c.missing, 'row')} ${c.missing === 1 ? 'has' : 'have'} no AnonymousID.`));
+  if (res.neutralized) notes.push(note('info', `${plural(res.neutralized, 'cell')} starting with =, +, - or @ got a leading apostrophe so spreadsheets treat ${res.neutralized === 1 ? 'it' : 'them'} as text, not formulas.`));
+  if (t.notes.length) notes.push(note('warn', 'About the results file', t.notes));
+  $('#dec-notes').replaceChildren(...notes);
+
+  const added = new Set(res.addedCols.map((_, k) => D.anonCol + 1 + k));
+  const statusIdx = res.headers.length - 1;
+  renderTable($('#dec-out-preview'), res.headers, res.rows.slice(0, 10),
+    (i) => i === D.anonCol ? 'c-id mono' : added.has(i) ? 'c-add' : null,
+    (v, i) => i === statusIdx ? (v === Core.STATUS.matched ? 'good' : 'bad') : '');
+  $('#dec-out-count').textContent = `(first ${Math.min(10, res.rows.length)} of ${plural(res.rows.length, 'row')})`;
+  $('#fn-dec').textContent = D.result.name;
+  $('#dec-results').hidden = false;
+  $('#dec-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('#dec-run').addEventListener('click', () => { try { runDecode(); } catch (err) { showError(decErr, err); } });
+$('#dl-dec').addEventListener('click', () => D.result && download(D.result.name, D.result.csv, 'text/csv;charset=utf-8'));
+
+$('#dec-demo').addEventListener('click', async () => {
+  // Use the key from a demo encode in this session if there is one; otherwise build a fresh demo key.
+  let key = E.lastKey && $('#enc-demo-banner').hidden === false ? E.lastKey : null;
+  if (!key) {
+    const t = Core.tableFromText(DEMO_CSV, 'demo_students.csv');
+    key = Core.encode(t, { idCol: 0, shareCols: [4], lastCol: 1, firstCol: 2, sort: true, key: null }).key;
+  }
+  await decKeyDrop.loadText(key.toJSON(Core.isoLocal()), 'KEY_demo.json');
+  await decResDrop.loadText(demoResultsCSV(key), 'demo_ai_results.csv');
+  $('#dec-demo-banner').hidden = false;
+});
+
+/* ============================ Clear all data ============================ */
+
+$('#clear-all').addEventListener('click', () => {
+  Object.assign(E, { table: null, key: null, idCol: 0, lastCol: -1, firstCol: -1, share: new Set(), result: null, lastKey: null });
+  Object.assign(D, { table: null, key: null, anonCol: -1, result: null });
+  [encSrcDrop, encKeyDrop, decResDrop, decKeyDrop].forEach(d => d.reset());
+  for (const url of liveUrls) URL.revokeObjectURL(url);
+  liveUrls.clear();
+  encErr.hidden = decErr.hidden = true;
+  $('#enc-demo-banner').hidden = $('#dec-demo-banner').hidden = true;
+  $('#enc-sort').checked = true;
+  for (const t of ['#enc-preview', '#enc-out-preview', '#dec-preview', '#dec-out-preview']) $(t).replaceChildren();
+  $('#enc-stats').replaceChildren(); $('#enc-notes').replaceChildren(); $('#dec-stats').replaceChildren(); $('#dec-notes').replaceChildren();
+  renderEncodeConfig();
+  renderDecodeConfig();
+  showTab('encode');
+  window.scrollTo({ top: 0 });
+});
+</script>
+</body>
+</html>

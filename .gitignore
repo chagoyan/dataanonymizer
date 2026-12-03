@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# Student data, outputs and re-identification keys — never commit or send for review
+*.csv
+*.xlsx
+*.xls
+KEY_*.json
+ExampleEncodeDecode/
