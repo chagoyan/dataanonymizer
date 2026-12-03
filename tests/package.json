@@ -1,0 +1,15 @@
+{
+  "name": "student-data-anonymizer-tests",
+  "private": true,
+  "description": "Tests for student-data-anonymizer.html",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node core.test.mjs && node page.test.mjs",
+    "test:core": "node core.test.mjs",
+    "test:page": "node page.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

@@ -7,3 +7,6 @@
 *.xls
 KEY_*.json
 ExampleEncodeDecode/
+
+# Test dependencies
+node_modules/
