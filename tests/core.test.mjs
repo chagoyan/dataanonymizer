@@ -420,5 +420,84 @@ for (const [label, text, want, pick, wantHeaders] of [
   check('R6-2: low overlap keeps the "probably the wrong key" message', low.err && low.err.keyCheck.reason === 'low-overlap' && /probably the wrong key/.test(low.err.message));
 }
 
+/* ---------------- Review 7, finding 1: UTF-16 and other non-text files ---------------- */
+{
+  const tsv = 'Student ID\tLast Name\tMark\r\n0041872\tGarcía\tB+\r\n0038215\tNguyen\tC\r\n';
+  const le = Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(tsv, 'utf16le')]);
+  const tLE = Core.tableFromText(Core.decodeBytes(new Uint8Array(le).buffer), 'u16.txt');
+  check('R7-1: Excel "Unicode Text" (UTF-16LE with mark) reads cleanly', JSON.stringify(tLE.headers) === '["Student ID","Last Name","Mark"]' && tLE.rows[0].join('|') === '0041872|García|B+', JSON.stringify(tLE.headers));
+  const swapped = Buffer.from(tsv, 'utf16le'); swapped.swap16();
+  const be = Buffer.concat([Buffer.from([0xFE, 0xFF]), swapped]);
+  const tBE = Core.tableFromText(Core.decodeBytes(new Uint8Array(be).buffer), 'u16be.txt');
+  check('R7-1: UTF-16BE with mark reads cleanly', tBE.rows[1].join('|') === '0038215|Nguyen|C');
+  const binErr = (bytes) => { try { Core.decodeBytes(new Uint8Array(bytes).buffer); return null; } catch (e) { return e; } };
+  const noMark = binErr(Buffer.from(tsv, 'utf16le'));
+  check('R7-1: UTF-16 without its mark is refused, not garbled', noMark instanceof Core.UserError && /isn’t a plain-text CSV/.test(noMark.message), noMark && noMark.message);
+  const xlsx = binErr(Buffer.from([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00, 0x08, 0x00]));
+  check('R7-1: an .xlsx renamed to .csv is refused', xlsx instanceof Core.UserError && /Save As/.test(xlsx.message));
+  check('R7-1: plain UTF-8 still reads', Core.decodeBytes(new TextEncoder().encode('ID,Name\n1,José\n').buffer) === 'ID,Name\n1,José\n');
+  check('R7-1: Windows-1252 still reads', Core.decodeBytes(new Uint8Array([0x4A, 0x6F, 0x73, 0xE9]).buffer) === 'José');
+}
+
+/* ---------------- Review 7, finding 2: a report title above the header ---------------- */
+{
+  const titled = 'Coalinga High School - Grade Report\nStudent ID,Last Name,Mark\n0041872,García,B+\n0038215,Nguyen,C\n';
+  let ch = null; try { Core.tableFromText(titled, 'x.csv'); } catch (e) { ch = e.choices; }
+  check('R7-2: title line → asks instead of importing', !!ch, JSON.stringify(ch));
+  const skipChoice = ch && ch.find(c => c.skip);
+  check('R7-2: offers Comma skipping the title line, 3 even columns', skipChoice && skipChoice.name === 'Comma' && skipChoice.skip === 1 && skipChoice.columns === 3 && skipChoice.consistent && skipChoice.title === 'Coalinga High School - Grade Report', JSON.stringify(skipChoice));
+  check('R7-2: the reading without skipping is offered too, listed first', ch && ch.length === 2 && !ch[0].skip && ch[0].name === 'Comma');
+  const t = Core.tableFromText(titled, 'x.csv', { delimiter: ',', skip: 1 });
+  check('R7-2: choosing it uses the real header', JSON.stringify(t.headers) === '["Student ID","Last Name","Mark"]' && t.rows.length === 2 && t.rows[0][0] === '0041872', JSON.stringify(t.headers));
+  check('R7-2: and says which line was skipped', t.notes.some(n => /Skipped the title line above the header: “Coalinga High School - Grade Report”/.test(n)), t.notes.join(' '));
+  const r = Core.encode(t, { idCol: 0, shareCols: [2], lastCol: 1, sort: false });
+  check('R7-2: the header row is not encoded as a student', r.key.size === 2 && !r.key.byReal.has('Student ID'));
+
+  let pad = null; try { Core.tableFromText('Grade Report,,\nStudent ID,Last Name,Mark\n0041872,García,B+\n', 'x.csv'); } catch (e) { pad = e.choices; }
+  check('R7-2: Excel-padded title ("Grade Report,,") no longer imports silently', pad && pad.length === 2 && pad[0].columns === 3 && pad[1].skip === 1, JSON.stringify(pad && pad.map(c => c.name + ':' + (c.skip || 0))));
+  let two = null; try { Core.tableFromText('Coalinga High\nRun on 12/02/2026\nStudent ID,Mark\n1,A\n2,B\n', 'x.csv'); } catch (e) { two = e.choices; }
+  check('R7-2: two title lines → skip 2', two && two.some(c => c.skip === 2 && c.title === 'Coalinga High / Run on 12/02/2026'), JSON.stringify(two && two.map(c => c.skip)));
+  check('R7-2: two title lines, chosen → note says 2', /Skipped 2 title lines/.test(Core.tableFromText('Coalinga High\nRun on 12/02/2026\nStudent ID,Mark\n1,A\n2,B\n', 'x.csv', { delimiter: ',', skip: 2 }).notes.join(' ')));
+  check('R7-2: ordinary file still imports without asking', Core.tableFromText('Student ID,Last Name,Mark\n1,Lee,A\n2,Kim,B\n', 'x.csv').delimiter === ',');
+  check('R7-2: a one-column header over number rows is not taken for a title', (() => { try { Core.tableFromText('Roster\n1000001,A\n1000002,B\n', 'x.csv'); } catch (e) { return !e.choices.some(c => c.skip); } return false; })());
+  check('R7-2: comma file with a stray semicolon in a note still imports without asking',
+    Core.tableFromText('AnonymousID,Risk,Reason\nS-482719,High,Failing 2 courses; 9 absences\nS-123450,Low,ok\n', 'x.csv').delimiter === ',');
+}
+
+/* ---------------- Review 7, finding 4: spaces around quoted values ---------------- */
+{
+  check('R7-4: space before a quoted value keeps its comma inside', JSON.stringify(Core.parseCSV('a, "b,c",d\n')) === '[["a","b,c","d"]]', JSON.stringify(Core.parseCSV('a, "b,c",d\n')));
+  check('R7-4: space after the closing quote is dropped', JSON.stringify(Core.parseCSV('a,"b,c" ,d\n')) === '[["a","b,c","d"]]', JSON.stringify(Core.parseCSV('a,"b,c" ,d\n')));
+  check('R7-4: spaces inside the quotes are kept', JSON.stringify(Core.parseCSV('" b ",c\n')) === '[[" b ","c"]]');
+  check('R7-4: a quote in the middle of a value stays literal', JSON.stringify(Core.parseCSV('ab "c",d\n')) === '[["ab \\"c\\"","d"]]', JSON.stringify(Core.parseCSV('ab "c",d\n')));
+  check('R7-4: tab files: space before a quoted value', JSON.stringify(Core.parseCSV('a\t "b\tc"\n', '\t')) === '[["a","b\\tc"]]');
+  const ai = 'AnonymousID, Reason, Action\nS-482719, "Failing 2 courses, 9 absences", "Refer, then check in"\n';
+  const t = Core.tableFromText(ai, 'ai.csv');
+  check('R7-4: AI-style results read as 3 even columns, no ragged-row note', t.headers.length === 3 && !t.notes.length && t.rows[0][1] === 'Failing 2 courses, 9 absences', JSON.stringify(t.rows[0]));
+  const rt = Core.toCSV(['ID', 'Note'], [['1', ' leading space'], ['2', 'a, "q" b']]);
+  check('R7-4: files this app writes still read back exactly', JSON.stringify(Core.parseCSV(rt.slice(1)).slice(1)) === JSON.stringify([['1', ' leading space'], ['2', 'a, "q" b']]));
+}
+
+/* ---------------- Review 7, finding 3: AnonymousIDs inside other columns ---------------- */
+{
+  const rosterN = (n, off) => H + Array.from({ length: n }, (_, i) => `${off + i},L${i},F${i},B`).join('\n') + '\n';
+  const ids = (k, n) => k.students.slice(0, n).map(s => s.AnonymousID);
+  const k = viaFile(enc(rosterN(12, 6100000)).key);
+  const [a, b] = ids(k, 2);
+  let outside; do { outside = Core.makeAnonId(); } while (k.byAnon.has(outside));
+  const bad = a.slice(0, 7) + ((+a[7] + 1) % 10); // check digit no longer matches
+  const rows = ids(k, 12).map((id, i) => [id, i === 0 ? `Similar to ${b} and ${outside.replace('-', '')}` : i === 1 ? `Typo ${bad}; also ${b}` : 'ok']);
+  const res = Core.decode(Core.tableFromText(Core.toCSV(['AnonymousID', 'Summary'], rows), 'ai.csv'), 0, k, {});
+  check('R7-3: valid IDs in text are found, once each', res.mentions.size === 2 && res.mentions.has(b) && res.mentions.has(outside), JSON.stringify([...res.mentions.keys()]));
+  check('R7-3: says which are in the key', res.mentions.get(b).inKey === true && res.mentions.get(outside).inKey === false);
+  check('R7-3: names the column', [...res.mentions.get(b).columns].join() === 'Summary');
+  check('R7-3: an ID failing its check digit is not counted', !res.mentions.has(bad) && ![...res.mentions.keys()].some(id => id.endsWith(bad.slice(-6))));
+  check('R7-3: the AI text itself is unchanged', res.rows[0].includes(`Similar to ${b} and ${outside.replace('-', '')}`));
+  check('R7-3: the AnonymousID column is not counted as a mention', !res.mentions.has(a));
+  const none = Core.decode(Core.tableFromText(results(ids(k, 12)), 'ai.csv'), 0, k, {});
+  check('R7-3: no mentions when the text has none', none.mentions.size === 0);
+  check('R7-3: a 7-digit number is not read as an ID', Core.decode(Core.tableFromText(Core.toCSV(['AnonymousID', 'N'], ids(k, 12).map(id => [id, 'S1234567'])), 'x.csv'), 0, k, {}).mentions.size === 0);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exitCode = fails ? 1 : 0;

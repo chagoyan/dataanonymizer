@@ -399,8 +399,8 @@
    ===================================================================== */
 /* CORE:BEGIN */
 const Core = (() => {
-  const APP_VERSION = '1.0';
-  const APP_RELEASED = '2026-12-01';
+  const APP_VERSION = '1.1';
+  const APP_RELEASED = '2026-12-02';
   const KEY_FORMAT = 'chs-student-data-anonymizer-key';
   const KEY_FORMAT_VERSION = 1;
 
@@ -424,8 +424,21 @@ const Core = (() => {
   /* ---------- Text decoding ---------- */
 
   function decodeBytes(buf) {
-    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
-    catch { return new TextDecoder('windows-1252').decode(buf); } // older Excel "CSV" saves
+    const b = new Uint8Array(buf);
+    let text;
+    // Excel's "Unicode Text" save is UTF-16 with a byte-order mark (the BOM is dropped here).
+    if (b[0] === 0xFF && b[1] === 0xFE) text = new TextDecoder('utf-16le').decode(buf);
+    else if (b[0] === 0xFE && b[1] === 0xFF) text = new TextDecoder('utf-16be').decode(buf);
+    else {
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch { text = new TextDecoder('windows-1252').decode(buf); } // older Excel "CSV" saves
+    }
+    // A text file never contains a zero character. One here means a spreadsheet (.xlsx renamed to
+    // .csv), UTF-16 without its mark, or another binary file; reading it would garble every ID.
+    if (text.includes('\0')) {
+      throw new UserError('This file isn’t a plain-text CSV, so it can’t be read safely. In Excel, use File › Save As and choose “CSV UTF-8 (Comma delimited)”, then load that file.');
+    }
+    return text;
   }
 
   /* ---------- CSV parsing (RFC 4180) ---------- */
@@ -448,7 +461,11 @@ const Core = (() => {
   // with other readings available the user is asked (the broken one listed with its problem),
   // and with none, parsing with it reports the damage.
   function detectDelimiter(text) {
-    const readings = [], rowsOnly = [], broken = [];
+    const readings = [], rowsOnly = [], titled = [], broken = [];
+    const describe = (delim, name, rows) => {
+      const columns = rows[0].length, maxColumns = Math.max(...rows.map(r => r.length));
+      return { delim, name, columns, maxColumns, consistent: rows.every(r => r.length === columns), header: rows[0] };
+    };
     for (const { delim, name } of DELIMITERS) {
       let rows;
       try { rows = parseCSV(text, delim, SNIFF_RECORDS); }
@@ -457,22 +474,44 @@ const Core = (() => {
         continue;
       }
       if (!rows.length) continue;
-      const columns = rows[0].length, maxColumns = Math.max(...rows.map(r => r.length));
-      const reading = { delim, name, columns, maxColumns, consistent: rows.every(r => r.length === columns), header: rows[0] };
-      if (columns >= 2) readings.push(reading);
-      else if (maxColumns >= 2) rowsOnly.push(reading); // the header is one cell, but data rows split
+      const reading = describe(delim, name, rows);
+      if (reading.columns >= 2) readings.push(reading);
+      else if (reading.maxColumns >= 2) rowsOnly.push(reading); // the header is one cell, but data rows split
+      // A report title above the header ("Coalinga High School – Grade Report") would otherwise
+      // become the header and push the real header into the data as if it were a student.
+      // Offered only when every row below the header then lines up with it, so a file read with
+      // the wrong separator (one long cell, then a row split at a stray semicolon) isn't mistaken
+      // for a titled report.
+      const skip = titleLines(rows);
+      const below = skip ? describe(delim, name, rows.slice(skip)) : null;
+      if (below && below.consistent) titled.push({ ...below, skip, title: titleText(rows.slice(0, skip)) });
     }
     const order = (c) => DELIMITERS.findIndex(d => d.delim === c.delim);
-    const ask = (list) => ({ choices: list.sort((a, b) => order(a) - order(b)) });
-    if (readings.length === 1 && !broken.length) return { delim: readings[0].delim };
-    if (readings.length) return ask([...readings, ...broken]);
+    const ask = (list) => ({ choices: list.sort((a, b) => order(a) - order(b) || (a.skip ? 1 : 0) - (b.skip ? 1 : 0)) });
+    if (readings.length === 1 && !broken.length && !titled.length) return { delim: readings[0].delim };
+    // A possible title line is never skipped silently: the user sees both readings and chooses.
+    if (readings.length) return ask([...readings, ...titled, ...broken]);
     // No separator splits the header, so the header can't decide. If one splits the data rows,
     // ask rather than fall back to comma, which would merge those rows' fields into one cell.
-    if (rowsOnly.length) return ask([...rowsOnly, ...broken]);
+    if (rowsOnly.length || titled.length) return ask([...rowsOnly, ...titled, ...broken]);
     return { delim: broken.length ? broken[0].delim : ',' }; // report the damage, or it's one column
   }
 
-  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, maxColumns, consistent, header }]
+  // Leading rows with at most one filled cell, followed by a row that looks like a header: at
+  // least two filled cells, each containing a letter (a data row usually holds an ID or number).
+  // Returns how many rows to skip (0 to 3), or 0 when the file doesn't look titled.
+  const filled = (r) => r.filter(v => v.trim() !== '');
+  function titleLines(rows) {
+    let n = 0;
+    while (n < 3 && n < rows.length - 2 && filled(rows[n]).length <= 1) n++;
+    if (!n) return 0;
+    const head = filled(rows[n]);
+    return head.length >= 2 && head.every(v => /\p{L}/u.test(v)) ? n : 0;
+  }
+  const titleText = (rows) => rows.map(r => filled(r).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ');
+
+  // Thrown when detectDelimiter can't decide. choices: [{ delim, name, columns, maxColumns, consistent, header }],
+  // with skip and title added for a reading that skips title lines above the header,
   // or, for a reading that hits an unclosed quote, [{ delim, name, columns, broken: true, line }].
   class DelimiterChoiceNeeded extends UserError {
     constructor(name, choices) {
@@ -482,26 +521,32 @@ const Core = (() => {
   }
 
   // Handles quoted fields, "" escapes, delimiters and line breaks inside quotes,
-  // CRLF/LF/CR line endings and a UTF-8 byte-order mark.
+  // CRLF/LF/CR line endings and a UTF-8 byte-order mark. Spaces around a quoted value
+  // (a, "b, c" , d), which AI tools often write, are dropped so the quotes still group it.
   // maxRecords stops after that many non-blank rows (detection only reads the first few).
   function parseCSV(text, delim = ',', maxRecords = Infinity) {
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     const rows = [];
-    let row = [], field = '', inQuotes = false, quoteStartRow = 0, i = 0, kept = 0;
+    let row = [], field = '', inQuotes = false, afterQuote = false, quoteStartRow = 0, i = 0, kept = 0;
     const n = text.length;
+    const isSpace = (c) => c === ' ' || (c === '\t' && delim !== '\t');
     while (i < n && kept < maxRecords) {
       const c = text[i];
       if (inQuotes) {
         if (c === '"') {
           if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
-          inQuotes = false; i++; continue;
+          inQuotes = false; afterQuote = true; i++; continue;
         }
         const next = text.indexOf('"', i);
         if (next === -1) { field += text.slice(i); i = n; break; }
         field += text.slice(i, next); i = next; continue;
       }
-      if (c === '"' && field === '') { inQuotes = true; quoteStartRow = rows.length + 1; i++; continue; }
-      if (c === delim) { row.push(field); field = ''; i++; continue; }
+      if (c === '"' && !afterQuote && [...field].every(isSpace)) { // every() is true for an empty field
+        field = ''; inQuotes = true; quoteStartRow = rows.length + 1; i++; continue;
+      }
+      if (c === delim) { row.push(field); field = ''; afterQuote = false; i++; continue; }
+      if (afterQuote && isSpace(c)) { i++; continue; } // space between a closing quote and the separator
+      afterQuote = false;
       if (c === '\r' || c === '\n') {
         row.push(field); field = ''; rows.push(row);
         if (row.some(v => v.trim() !== '')) kept++;
@@ -544,17 +589,22 @@ const Core = (() => {
   // Turn CSV text into { name, headers, rows, notes, delimiter }. Every row has exactly headers.length
   // cells. Pass { delimiter } once the user has chosen one; otherwise it's detected, and
   // DelimiterChoiceNeeded is thrown when detection can't decide.
-  function tableFromText(text, name, { delimiter } = {}) {
+  // Pass { skip } as well when the user chose a reading that skips title lines above the header.
+  function tableFromText(text, name, { delimiter, skip = 0 } = {}) {
     let delim = delimiter;
     if (!delim) {
       const d = detectDelimiter(text);
       if (d.choices) throw new DelimiterChoiceNeeded(name, d.choices);
       delim = d.delim;
     }
-    const rows = parseCSV(text, delim);
+    let rows = parseCSV(text, delim);
+    const notes = [];
+    if (skip > 0 && rows.length > skip) {
+      notes.push(`Skipped ${skip === 1 ? 'the title line' : `${skip} title lines`} above the header: “${titleText(rows.slice(0, skip))}”.`);
+      rows = rows.slice(skip);
+    }
     if (!rows.length) throw new UserError(`“${name}” is empty.`);
     if (rows.length === 1) throw new UserError(`“${name}” has a header row but no data rows.`);
-    const notes = [];
     const headerRow = rows[0];
     let width = headerRow.length;
     let ragged = 0;
@@ -568,7 +618,7 @@ const Core = (() => {
     const data = rows.slice(1).map(r => { const out = r.slice(); while (out.length < width) out.push(''); return out; });
     if (renamed) notes.push(`${renamed} duplicate column ${renamed === 1 ? 'name was' : 'names were'} renamed with a number, e.g. “${headers.find(h => / \(\d+\)$/.test(h))}”.`);
     if (ragged) notes.push(`${ragged} ${ragged === 1 ? 'row has' : 'rows have'} a different number of fields than the header row. Missing fields were left blank; check the preview.`);
-    return { name, headers, rows: data, notes, delimiter: delim };
+    return { name, headers, rows: data, notes, delimiter: delim, skip };
   }
 
   /* ---------- CSV writing ---------- */
@@ -1060,7 +1110,23 @@ const Core = (() => {
       const ids = entry ? [entry.RealStudentID, entry.LastName || '', entry.FirstName || ''] : ['', '', ''];
       return [...safe.slice(0, anonCol + 1), ...ids, ...safe.slice(anonCol + 1), status];
     });
-    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, neutralizedHeaders, renamedHeaders, keyCheck, addedCols: added, statusHeader };
+
+    // AnonymousIDs mentioned inside other columns ("similar to S-537015") are left as written:
+    // rewriting the AI tool's text could change what it says. They're listed so the user knows
+    // they're there and can look them up. Only IDs that pass the check digit count.
+    const mentions = new Map(); // id -> { inKey, columns: Set of header names }
+    const MENTION = /(^|[^A-Za-z0-9])(S[- ]?\d{6})(?!\d)/gi;
+    table.rows.forEach(r => r.forEach((v, c) => {
+      if (c === anonCol || !v) return;
+      for (const m of v.matchAll(MENTION)) {
+        const p = parseAnonId(m[2]);
+        if (p.kind !== 'ok') continue;
+        const e = mentions.get(p.id) || { inKey: key.byAnon.has(p.id), columns: new Set() };
+        e.columns.add(table.headers[c]);
+        mentions.set(p.id, e);
+      }
+    }));
+    return { headers, rows, counts, noMatchIds, invalidIds, neutralized, neutralizedHeaders, renamedHeaders, keyCheck, addedCols: added, statusHeader, mentions };
   }
 
   /* ---------- Lookup ---------- */
@@ -1300,14 +1366,15 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
     chooser.replaceChildren(
       el('b', { text: err.message }),
       el('p', { text: 'Each choice shows how it reads the first row, and whether the first 20 rows all have that many columns.' }),
-      ...err.choices.map(c => c.broken
-        ? el('div', { class: 'choice' }, el('span', { class: 'choice-broken', 'data-delim': c.name.toLowerCase(),
-            text: `${c.name}: can't be used. Read this way, a quoted value starting on line ${c.line} is never closed, so the file may be damaged.` }))
-        : el('div', { class: 'choice' },
-        el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase(),
-          text: c.consistent ? `${c.name}: ${plural(c.columns, 'column')} (all rows match)`
-            : c.maxColumns > c.columns ? `${c.name}: ${plural(c.columns, 'column')} in the header, up to ${fmt(c.maxColumns)} in the rows`
-            : `${c.name}: ${plural(c.columns, 'column')} (uneven rows)`,
+      ...err.choices.map(c => {
+        if (c.broken) return el('div', { class: 'choice' }, el('span', { class: 'choice-broken', 'data-delim': c.name.toLowerCase(),
+          text: `${c.name}: can't be used. Read this way, a quoted value starting on line ${c.line} is never closed, so the file may be damaged.` }));
+        const label = c.skip ? `${c.name}, skipping ${c.skip === 1 ? 'the title line' : `${c.skip} title lines`} (“${c.title.length > 60 ? c.title.slice(0, 59) + '…' : c.title}”)` : c.name;
+        return el('div', { class: 'choice' },
+        el('button', { class: 'btn btn-outline', type: 'button', 'data-delim': c.name.toLowerCase() + (c.skip ? '-skip' : ''),
+          text: c.consistent ? `${label}: ${plural(c.columns, 'column')} (all rows match)`
+            : c.maxColumns > c.columns ? `${label}: ${plural(c.columns, 'column')} in the header, up to ${fmt(c.maxColumns)} in the rows`
+            : `${label}: ${plural(c.columns, 'column')} (uneven rows)`,
           onclick: async (ev) => {
             ev.stopPropagation();
             if (ticket !== offered) return;
@@ -1317,9 +1384,10 @@ function setupDrop(id, { onLoad, onClear, errorBox }) {
             showReading(name);
             await nextPaint();
             if (mine !== ticket) return;
-            load(text, name, { delimiter: c.delim });
+            load(text, name, { delimiter: c.delim, skip: c.skip || 0 });
           } }),
-        el('span', { class: 'choice-preview', text: preview(c.header) }))));
+        el('span', { class: 'choice-preview', text: preview(c.header) }));
+      }));
     chooser.hidden = false;
   }
   // Shown while a file is read and parsed. Whatever ends the read replaces it: showLoaded, an
@@ -1756,6 +1824,12 @@ function runDecode(confirmed = null) {
   if (c.noMatch) notes.push(note('warn', `${plural(res.noMatchIds.size, 'AnonymousID')} ${res.noMatchIds.size === 1 ? 'is' : 'are'} valid but not in this key.`, [list(res.noMatchIds), 'They may come from a different key, or a newer key may have these students.']));
   if (c.invalid) notes.push(note('warn', `${plural(res.invalidIds.size, 'value')} in the ID column ${res.invalidIds.size === 1 ? 'isn’t' : 'aren’t'} a valid AnonymousID.`, [list(res.invalidIds), 'The check digit doesn’t match, so the AI tool probably changed a digit. These rows were not matched to anyone.']));
   if (c.missing) notes.push(note('warn', `${plural(c.missing, 'row')} ${c.missing === 1 ? 'has' : 'have'} no AnonymousID.`));
+  if (res.mentions.size) {
+    const cols = [...new Set([...res.mentions.values()].flatMap(m => [...m.columns]))].map(h => `“${h}”`).join(', ');
+    const ids = [...res.mentions].slice(0, 20).map(([id, m]) => id + (m.inKey ? '' : ' (not in this key)')).join(', ') + (res.mentions.size > 20 ? ', …' : '');
+    notes.push(note('info', `${plural(res.mentions.size, 'AnonymousID')} also ${res.mentions.size === 1 ? 'appears' : 'appear'} inside the text of ${cols} and ${res.mentions.size === 1 ? 'wasn’t' : 'weren’t'} decoded there.`,
+      [ids, 'Only the AnonymousID column gets names, so the tool’s wording is never changed. Type an ID into Quick lookup above to see who it is.']));
+  }
   if (res.neutralized || res.neutralizedHeaders) {
     const what = [res.neutralized ? plural(res.neutralized, 'cell') : null, res.neutralizedHeaders ? plural(res.neutralizedHeaders, 'column name') : null].filter(Boolean).join(' and ');
     const one = res.neutralized + res.neutralizedHeaders === 1;

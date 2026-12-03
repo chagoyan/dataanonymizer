@@ -459,5 +459,41 @@ const TIE = 'ID;"Last, First, Middle";Mark\n7000001;"Lee, Ann, B";A\n7000002;"Ki
   check('drop messages: no script errors', p.errors.length === 0, p.errors.join(' | '));
 }
 
+/* ---- Review 7 on the page ---- */
+{
+  const p = openPage(file);
+  const bytesFile = (name, buf) => ({ name, arrayBuffer: () => Promise.resolve(new Uint8Array(buf).buffer) });
+  const tsv = 'Student ID\tLast Name\tFirst Name\tMark\r\n7000001\tRealname\tRita\tB\r\n7000002\tActual\tAndre\tC\r\n';
+  p.drop('drop-enc-src', bytesFile('roster.txt', Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(tsv, 'utf16le')]))); await p.flush();
+  check('R7-1 page: Excel "Unicode Text" file loads with clean headers', p.zoneName('drop-enc-src') === 'roster.txt' && p.state('E.table.headers.join("|")') === 'Student ID|Last Name|First Name|Mark', p.state('E.table && E.table.headers.join("|")'));
+
+  p.click('#clear-all'); await p.flush();
+  p.drop('drop-enc-src', bytesFile('grades.csv', [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00])); await p.flush();
+  check('R7-1 page: a spreadsheet saved as .csv shows how to fix it, loads nothing', p.state('E.table') === null && !p.$('#enc-err').hidden && /CSV UTF-8/.test(p.$('#enc-err').textContent) && !p.zoneName('drop-enc-src'));
+
+  p.click('#clear-all'); await p.flush();
+  p.drop('drop-enc-src', p.fakeFile('report.csv', 'Coalinga High School - Grade Report\n' + REAL).file); await p.flush();
+  const btns = [...p.w.document.querySelectorAll('#drop-enc-src-chooser button')];
+  check('R7-2 page: titled file asks, with a button that skips the title', p.state('E.table') === null && btns.map(b => b.dataset.delim).join() === 'comma,comma-skip', btns.map(b => b.textContent).join(' / '));
+  check('R7-2 page: the button names the title and says the rows match', /Comma, skipping the title line \(“Coalinga High School - Grade Report”\): 5 columns \(all rows match\)/.test(p.$('#drop-enc-src-chooser button[data-delim="comma-skip"]').textContent), p.$('#drop-enc-src-chooser button[data-delim="comma-skip"]').textContent);
+  p.$('#drop-enc-src-chooser button[data-delim="comma-skip"]').dispatchEvent(new p.w.MouseEvent('click', { bubbles: true })); await p.flush();
+  check('R7-2 page: choosing it loads the real header and 3 students', p.state('E.table.headers[0]') === 'Student ID' && p.state('E.table.rows.length') === 3 && p.$('#enc-id').value === '0');
+  check('R7-2 page: the loaded file says the title was skipped', /Skipped the title line/.test(p.$('#drop-enc-src .fsub').textContent), p.$('#drop-enc-src .fsub').textContent);
+
+  p.click('#clear-all'); await p.flush();
+  p.click('#tab-decode');
+  const kA = keyJSON(ROSTER(20, 7100000));
+  const [first, second] = JSON.parse(kA).students.map(s => s.AnonymousID);
+  const res = 'AnonymousID, Summary\n' + JSON.parse(kA).students.map((s, i) => `${s.AnonymousID}, "${i === 0 ? `Same pattern as ${second}, watch both` : 'On track, no action'}"`).join('\n') + '\n';
+  p.drop('drop-dec-res', p.fakeFile('ai_results.csv', res).file);
+  p.drop('drop-dec-key', p.fakeFile('KEY_A.json', kA).file); await p.flush();
+  check('R7-4 page: AI-style spaced quotes load as 2 even columns', p.state('D.table.headers.length') === 2 && p.state('D.table.notes.length') === 0 && p.state('D.table.rows[0][1]') === `Same pattern as ${second}, watch both`);
+  p.click('#dec-run'); await p.flush();
+  const notes = p.$('#dec-notes').textContent;
+  check('R7-3 page: decodes and lists the ID found in the text', !p.$('#dec-results').hidden && new RegExp(`1 AnonymousID also appears inside the text of “Summary” and wasn’t decoded there\\.${second}`).test(notes), notes.match(/\d+ AnonymousID[^.]*\./)?.[0]);
+  check('R7-3 page: points to Quick lookup', /Quick lookup/.test(notes) && !new RegExp(first + ' \\(').test(notes));
+  check('R7 page: no script errors', p.errors.length === 0, p.errors.join(' | '));
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exitCode = fails ? 1 : 0;
